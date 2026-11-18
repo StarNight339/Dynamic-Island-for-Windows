@@ -84,7 +84,4 @@ public abstract class SettingsSection<T>(SettingsStore store) : ISettingsSection
 public sealed class SettingsRegistry(IReadOnlyList<ISettingsSection> sections)
 {
     public IReadOnlyList<ISettingsSection> Sections => sections;
-
-    public IEnumerable<ToggleItem> BuildQuickToggles() =>
-        sections.SelectMany(s => s.Build()).OfType<ToggleItem>().Where(t => t.Quick);
 }

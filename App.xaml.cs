@@ -119,7 +119,7 @@ public partial class App : Application
         }
     }
 
-    /// <summary>Right-click turns the island into a panel of quick timers and toggles; leaving it closes it.</summary>
+    /// <summary>Right-click turns the island into a strip of quick actions; leaving it closes it.</summary>
     private void SetUpQuickPanel(IslandWindow window, ActivityManager activities, ClockTimerProvider timer,
         FileShelfProvider shelf)
     {
@@ -134,7 +134,7 @@ public partial class App : Application
                 Close();
                 return;
             }
-            view.Populate(_settings!.Get<TimerSettings>().Presets, timer.IsRunning, _registry!.BuildQuickToggles().ToList(),
+            view.Populate(_settings!.Get<TimerSettings>().Presets, timer.IsRunning,
                 _settings.Get<FileShelfSettings>().Enabled ? shelf.Shelf.Items.Count : null);
             activities.Post(activity);
         };
