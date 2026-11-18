@@ -43,7 +43,7 @@ public partial class IslandWindow : Window
     private readonly Spring _morph;                    // old content → new content, 0..1
     private readonly Spring _split;                    // 0 = bubble merged into the capsule, 1 = split off
     private readonly Spring _tiltX, _tiltY;            // pointer over the open island, -1..1
-    private readonly Spring _tuck;                     // 0 = shown, 1 = pulled up into the screen edge (hidden)
+    private readonly Spring _tuck;                     // 0 = shown, 1 = shrunk into a dot and popped (hidden)
     private readonly SpringLoop _loop;
 
     private IslandView? _shown;
@@ -492,6 +492,7 @@ public partial class IslandWindow : Window
         var width = Math.Max(0, _width.Value);
         var height = Math.Max(0, _height.Value);
         var radius = Math.Min(Math.Max(0, _radius.Value), Math.Min(width, height) / 2);
+        var (shrink, pop) = DotHide(ref width, ref height, ref radius);
         Pill.Width = width;
         Pill.Height = height;
         Pill.CornerRadius = new CornerRadius(radius);
@@ -530,7 +531,8 @@ public partial class IslandWindow : Window
         SheenBrush.EndPoint = new Point(0.5 + 0.5 * tx, 1 - 0.25 * ty);
 
         HostScale.ScaleX = HostScale.ScaleY = _pop.Value;
-        HostInner.Opacity = Math.Clamp(_fade.Value, 0, 1);
+        // Hiding: the content fades out first, before the capsule has shrunk much (and comes back last on show).
+        HostInner.Opacity = Math.Clamp(_fade.Value, 0, 1) * (1 - SmoothStep(Math.Clamp(shrink / 0.4, 0, 1)));
         _shown?.Blend(_blend.Value, _blend.IsSettled);
         ApplyMorph();
 
@@ -539,68 +541,57 @@ public partial class IslandWindow : Window
         if (Ghost.Visibility == Visibility.Visible) Ghost.Clip = CapsuleClip(Ghost.Width, shapeW, shapeH, shapeR);
 
         LayoutBubble(shapeW, shapeH, shapeR);
-        LayoutTuck(shapeW, shapeH, radius);
+        if (shrink > 0) // the bubble melts away while the capsule shrinks
+        {
+            var keep = 1 - SmoothStep(Math.Clamp(shrink * 2, 0, 1));
+            Bubble.Opacity *= keep;
+            Bridge.Opacity *= keep;
+        }
+        LayoutDot(height, pop);
         if (_effect == ThemeEffects.Acrylic && !_hidden) ClipBackdrop();
     }
 
-    // ---- Hide / show into the screen edge ----------------------------------------------------------------------
+    // ---- Hide / show: shrink to a dot --------------------------------------------------------------------------
 
     /// <summary>0..1 → 0..1 with zero slope at both ends, so shape changes ease in and out instead of starting hard.</summary>
     private static double SmoothStep(double x) => x * x * (3 - 2 * x);
 
+    /// <summary>Diameter of the dot the island shrinks into before it pops away.</summary>
+    private const double DotSize = 10;
+
+    /// <summary>Share of the hide spent shrinking into the dot; the rest is the dot popping away.</summary>
+    private const double DotShrinkEnd = 0.8;
+
     /// <summary>
-    /// Hiding pulls the island up: it flattens against the top edge of the screen while a gooey neck joins the two,
-    /// until it's absorbed. Showing plays it backwards, and the island drips out and bounces.
+    /// Hiding (<see cref="_tuck"/> 0 → 1): the capsule springs smaller and rounder toward its own centre until it's a
+    /// dot. Showing grows it back out of the dot; with a bouncy spring it swells a little past its size and settles.
+    /// Adjusts the capsule's shape in place and returns how far it has shrunk and how far the dot has popped (0..1).
     /// </summary>
-    private void LayoutTuck(double width, double height, double radius)
+    private (double Shrink, double Pop) DotHide(ref double width, ref double height, ref double radius)
     {
-        var t = _tuck.Value; // can dip below 0 when it bounces back out
-        // Fully absorbed: make every pixel click-through until it's shown again.
-        if (_hidden && _tuck.Target >= 1 && _tuck.IsSettled) Root.Opacity = 0;
+        var t = _tuck.Value;
         if (Math.Abs(t) < 0.0005)
         {
-            TuckScale.ScaleX = TuckScale.ScaleY = 1;
             TuckShift.Y = 0;
-            EdgeNeck.Visibility = Visibility.Collapsed;
-            return;
+            return (0, 0);
         }
 
-        // Liquid against a wall: flatter and a little wider the further in it is.
-        var squash = t < 0 ? Math.Max(t, -0.15) : SmoothStep(Math.Min(t, 1)); // eases in, no sudden flattening
-        TuckScale.ScaleY = 1 - 0.4 * squash;
-        TuckScale.ScaleX = 1 + 0.12 * squash;
-        var h = height * TuckScale.ScaleY;
-        // At t = 1 the capsule's bottom sits exactly on the edge, so it's gone (the window ends there).
-        TuckShift.Y = -(IslandTop + h) * t;
+        var shrink = Math.Clamp(t / DotShrinkEnd, -0.08, 1); // below 0: the show's overshoot, a touch bigger
+        var fullHeight = height;
+        width = Math.Max(0, width + (DotSize - width) * shrink);
+        height = Math.Max(0, height + (DotSize - height) * shrink);
+        radius = Math.Min(radius + (DotSize / 2 - radius) * Math.Max(shrink, 0), Math.Min(width, height) / 2);
+        TuckShift.Y = (fullHeight - height) / 2; // shrink toward the centre, not the top
+        return (shrink, SmoothStep(Math.Clamp((t - DotShrinkEnd) / (1 - DotShrinkEnd), 0, 1)));
+    }
 
-        var gap = IslandTop + TuckShift.Y; // screen edge (y = 0) to the capsule's top
-        if (t <= 0.01 || IslandTop + TuckShift.Y + h <= 0.5)
-        {
-            EdgeNeck.Visibility = Visibility.Collapsed;
-            return;
-        }
-
-        // The neck starts as a thin strand reaching for the edge and widens into the capsule's flat top.
-        var w = width * TuckScale.ScaleX;
-        var flatHalf = Math.Max(2, w / 2 - radius * TuckScale.ScaleX);
-        var grow = SmoothStep(Math.Clamp(t * 2.5, 0, 1));
-        var half = flatHalf * grow;
-        var spread = 18 * SmoothStep(Math.Clamp(t * 2, 0, 1)); // fillets flaring out where it meets the edge
-        var bottom = Math.Max(gap, 0) + Math.Min(h, radius) * 0.6; // overlap into the capsule hides the seam
-        var cx = MainShift.X * TuckScale.ScaleX; // the capsule, not the bubble pair, is what gets pulled in
-
-        var geometry = new StreamGeometry();
-        using (var g = geometry.Open())
-        {
-            g.BeginFigure(new Point(cx - half - spread, 0), true, true);
-            g.QuadraticBezierTo(new Point(cx - half, 0), new Point(cx - half, bottom), true, true);
-            g.LineTo(new Point(cx + half, bottom), true, true);
-            g.QuadraticBezierTo(new Point(cx + half, 0), new Point(cx + half + spread, 0), true, true);
-        }
-        geometry.Freeze();
-        EdgeNeck.Data = geometry;
-        EdgeNeck.Visibility = Visibility.Visible;
-        EdgeNeck.Opacity = Math.Clamp(t * 6, 0, 1);
+    /// <summary>The dot pops away: it scales to nothing about its own centre. Fully gone, the island is click-through.</summary>
+    private void LayoutDot(double height, double pop)
+    {
+        TuckScale.CenterX = MainShift.X;
+        TuckScale.CenterY = height / 2;
+        TuckScale.ScaleX = TuckScale.ScaleY = 1 - pop;
+        if (_hidden && _tuck.Target >= 1 && _tuck.IsSettled) Root.Opacity = 0;
     }
 
     private (double X, double Y) Squash(double width, double height)
@@ -622,7 +613,6 @@ public partial class IslandWindow : Window
         Pill.Background = background;
         Bubble.Background = background;
         Bridge.Fill = background;
-        EdgeNeck.Fill = background;
         PillTexture.Visibility = texture ? Visibility.Visible : Visibility.Collapsed;
         PillTexture.Opacity = textureOpacity;
         if (texture) PillTexture.Background ??= CreateGrain();
@@ -675,23 +665,26 @@ public partial class IslandWindow : Window
         var sx = toDevice.M11 * _scale;
         var sy = toDevice.M22 * _scale;
 
-        // Squash, split shift, parallax and the hide-into-the-edge tuck all move the capsule.
-        var tx = TuckScale.ScaleX;
-        var ty = TuckScale.ScaleY;
-        var width = Pill.Width * PillSquash.ScaleX * tx;
-        var height = Pill.Height * PillSquash.ScaleY * ty;
-        var radius = Pill.CornerRadius.TopLeft * Math.Min(PillSquash.ScaleX * tx, PillSquash.ScaleY * ty);
-        var left = BaseWidth / 2 + (MainShift.X + PillParallax.X) * tx - width / 2;
-        var top = IslandTop + TuckShift.Y + PillParallax.Y * ty;
+        // Squash, split shift and parallax move the capsule; the hide dot scales everything about the capsule's
+        // centre (Pill.Width / Height already are the shrunk shape).
+        var s = TuckScale.ScaleX;
+        var centreX = BaseWidth / 2 + MainShift.X;
+        var centreY = IslandTop + TuckShift.Y + Pill.Height / 2;
+        var width = Pill.Width * PillSquash.ScaleX * s;
+        var height = Pill.Height * PillSquash.ScaleY * s;
+        var radius = Pill.CornerRadius.TopLeft * Math.Min(PillSquash.ScaleX, PillSquash.ScaleY) * s;
+        var left = centreX + PillParallax.X * s - width / 2;
+        var top = centreY + (PillParallax.Y - Pill.Height / 2) * s;
         Span<(int, int, int, int, int)> rects = stackalloc (int, int, int, int, int)[2];
         rects[0] = DeviceRect(left, top, width, height, radius);
         var count = 1;
 
-        if (Bubble.Visibility == Visibility.Visible)
+        if (Bubble.Visibility == Visibility.Visible && Bubble.Opacity > 0.05)
         {
-            var d = _bubbleSize * BubbleScale.ScaleX * ty;
-            rects[1] = DeviceRect(BaseWidth / 2 + BubbleShift.X * tx - d / 2,
-                IslandTop + TuckShift.Y + (_bubbleSize * ty - d) / 2, d, d, d / 2);
+            var d = _bubbleSize * BubbleScale.ScaleX * s;
+            var bx = centreX + (BaseWidth / 2 + BubbleShift.X - centreX) * s;
+            var by = centreY + (IslandTop + TuckShift.Y + _bubbleSize / 2 - centreY) * s;
+            rects[1] = DeviceRect(bx - d / 2, by - d / 2, d, d, d / 2);
             count = 2;
         }
         NativeMethods.SetRoundWindowRegion(_hwnd, rects[..count]);
@@ -759,24 +752,25 @@ public partial class IslandWindow : Window
             }
         }
         // Opacity 0 keeps the window alive but makes every pixel click-through.
-        if (animate && Motion.EdgeHide)
+        if (animate && Motion.ShrinkToHide)
         {
-            // Pulled up into the screen edge (LayoutTuck sets opacity 0 once it's absorbed), or dripping back out.
+            // Shrinks into a dot that pops away (LayoutDot sets opacity 0 once it's gone), or grows back out of it.
             Root.BeginAnimation(OpacityProperty, null);
             Root.Opacity = 1;
-            // Hiding eases in without overshoot (it aims a little past the edge so it's gone in finite time, not
-            // creeping the last pixel); showing drips out with the island's own bounce (capped so it can't wobble).
+            // Hiding: critically damped, aimed a little past the end so the pop finishes in finite time instead of
+            // creeping. Showing: the island's own bounce (capped so it can't wobble), so it swells and settles.
+            // Momentum carries over either way, so hide → show halfway reverses smoothly.
             var p = SpringParams.FromSettings(Motion);
             _tuck.Configure(hide
-                ? p.WithStiffness(0.4).Critical()
-                : p.WithStiffness(0.45).WithDampingRatio(Math.Max(p.DampingRatio, 0.6)));
-            _tuck.Target = hide ? 1.12 : 0;
+                ? p.WithStiffness(0.55).Critical()
+                : p.WithStiffness(0.6).WithDampingRatio(Math.Max(p.DampingRatio, 0.55)));
+            _tuck.Retarget(hide ? 1.06 : 0);
             _loop.Kick();
         }
         else
         {
-            // Starting hidden: sit inside the edge, so the first show drips out of it.
-            _tuck.Snap(!animate && hide && Motion.EdgeHide ? 1.12 : 0);
+            // Starting hidden: sit as the (popped) dot, so the first show grows out of it.
+            _tuck.Snap(!animate && hide && Motion.ShrinkToHide ? 1.06 : 0);
             OnFrame();
             if (animate)
                 Root.BeginAnimation(OpacityProperty, new DoubleAnimation(hide ? 0 : 1, TimeSpan.FromMilliseconds(200)));

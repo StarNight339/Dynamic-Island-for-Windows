@@ -24,7 +24,7 @@ public sealed class MotionSection(SettingsStore store) : SettingsSection<MotionS
             m => m.SplitMerge, (m, v) => m.SplitMerge = v);
         yield return Toggle("Parallax & tilt", "The open island leans toward the pointer",
             m => m.ParallaxTilt, (m, v) => m.ParallaxTilt = v);
-        yield return Toggle("Hide into the edge", "Hiding pulls the island up into the top of the screen instead of fading it",
-            m => m.EdgeHide, (m, v) => m.EdgeHide = v);
+        yield return Toggle("Shrink to hide", "Hiding shrinks the island into a dot that pops away, instead of fading it",
+            m => m.ShrinkToHide, (m, v) => m.ShrinkToHide = v);
     }
 }

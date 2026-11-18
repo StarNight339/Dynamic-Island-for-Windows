@@ -94,8 +94,8 @@ public sealed class MotionSettings : ISettingsModel
     /// <summary>The open island tilts toward the pointer, content moving more than the capsule.</summary>
     public bool ParallaxTilt { get; set; } = true;
 
-    /// <summary>Hiding pulls the island up into the top edge of the screen (instead of fading it out).</summary>
-    public bool EdgeHide { get; set; } = true;
+    /// <summary>Hiding shrinks the island into a dot that pops away (instead of fading it out).</summary>
+    public bool ShrinkToHide { get; set; } = true;
 
     // The island's springs are physics, not durations (see SpringParams). Defaults are the original feel.
 

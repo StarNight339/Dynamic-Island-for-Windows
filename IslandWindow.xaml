@@ -9,12 +9,9 @@
         TextElement.FontFamily="{DynamicResource UiFont}" TextElement.Foreground="{DynamicResource TextPrimary}">
     <!-- Fully transparent pixels of a layered window are click-through, so only the black island catches the mouse. -->
     <Grid x:Name="Root">
-        <!-- Hide / show: the gooey neck that pulls the island up into the top edge of the screen (and lets it drip
-             back out). Window coordinates with the centre line at x = 0 (see LayoutTuck). -->
-        <Canvas HorizontalAlignment="Center" VerticalAlignment="Top" Width="0" Height="0">
-            <Path x:Name="EdgeNeck" Fill="Black" Visibility="Collapsed" IsHitTestVisible="False" />
-        </Canvas>
-        <!-- No layout rounding for the shapes: the springs move them by fractions of a pixel each frame, and
+        <!-- TuckScale / TuckShift: hiding shrinks the island into a dot about the capsule's centre, which then pops
+             away (see DotHide / LayoutDot).
+             No layout rounding for the shapes: the springs move them by fractions of a pixel each frame, and
              snapping to whole pixels makes slow motion step. The content (Host) keeps it for crisp text. -->
         <Grid x:Name="Island" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,6,0,0"
               RenderTransformOrigin="0.5,0" UseLayoutRounding="False"
