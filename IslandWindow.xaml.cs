@@ -40,6 +40,8 @@ public partial class IslandWindow : Window
     // Every moving part of the island is a spring on one render-loop hook, which only runs while something moves.
     private readonly Spring _width, _height, _radius; // the capsule
     private readonly Spring _pop;                      // content scale when it changes
+    private readonly Spring _fade;                     // content opacity when it changes, 0..1
+    private readonly Spring _morph;                    // old content → new content, 0..1
     private readonly Spring _split;                    // 0 = bubble merged into the capsule, 1 = split off
     private readonly Spring _tiltX, _tiltY;            // pointer over the open island, -1..1
     private readonly Spring _tuck;                     // 0 = shown, 1 = pulled up into the screen edge (hidden)
@@ -48,7 +50,6 @@ public partial class IslandWindow : Window
     private IslandView? _shown;
     private IslandView? _bubbleView;
     private double _bubbleSize = 36;
-    private int _morphId;
     private bool _hover;
 
     /// <summary>The pointer opened the island from the bubble, so it shows the runner-up activity.</summary>
@@ -111,11 +112,13 @@ public partial class IslandWindow : Window
         _height = new Spring(initial.Height);
         _radius = new Spring(initial.Height / 2);
         _pop = new Spring(1, tolerance: 0.0005);
+        _fade = new Spring(1, tolerance: 0.002);
+        _morph = new Spring(1, tolerance: 0.002);
         _split = new Spring(0, tolerance: 0.002);
         _tiltX = new Spring(0, tolerance: 0.002);
         _tiltY = new Spring(0, tolerance: 0.002);
         _tuck = new Spring(0, tolerance: 0.002);
-        _loop = new SpringLoop(OnFrame, _width, _height, _radius, _pop, _split, _tiltX, _tiltY, _tuck);
+        _loop = new SpringLoop(OnFrame, _width, _height, _radius, _pop, _fade, _morph, _split, _tiltX, _tiltY, _tuck);
         ApplyMotionSettings();
 
         // The theme overlays follow the capsule's parallax.
@@ -166,10 +169,11 @@ public partial class IslandWindow : Window
         _height.Configure(stiffness, ratio);
         _radius.Configure(stiffness, Math.Min(1, ratio + 0.18)); // corners settle calmer than the size
         _pop.Configure(stiffness * 1.3, ratio);
+        _fade.Configure(stiffness * 0.9, 1); // no overshoot for opacity and blur
+        _morph.Configure(stiffness * 0.8, 1);
         _split.Configure(stiffness * 0.8, ratio); // a touch slower, so the pull-apart reads as gooey
         _tiltX.Configure(140, 0.9); // smoothing the pointer, not bouncing
         _tiltY.Configure(140, 0.9);
-        _tuck.Configure(stiffness * 0.6, ratio); // slow enough to see the island get sucked into the edge
     }
 
     protected override void OnClosed(EventArgs e)
@@ -276,13 +280,10 @@ public partial class IslandWindow : Window
 
     private void FadeInContent(double scaleFrom, MorphSnapshot? ghost)
     {
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-        HostInner.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(260))
-        {
-            EasingFunction = ease,
-            BeginTime = TimeSpan.FromMilliseconds(ghost is null ? 60 : 40),
-            FillBehavior = FillBehavior.Stop,
-        });
+        // All on springs in the same loop as the capsule, so every part moves at the display's full frame rate
+        // (WPF animations stop at 60 fps) and in step with each other. Critically damped: a soft ease in and out.
+        _fade.Reset(0);
+        _fade.Target = 1;
 
         // Spring physics: the content pops in and overshoots a little with the bounciness setting.
         _pop.Reset(scaleFrom);
@@ -323,48 +324,37 @@ public partial class IslandWindow : Window
         return new MorphSnapshot(bitmap, width, height);
     }
 
-    /// <summary>The old content blurs, shrinks and fades while the new one comes into focus.</summary>
+    /// <summary>The old content blurs, shrinks and fades while the new one comes into focus (see <see cref="ApplyMorph"/>).</summary>
     private void Morph(MorphSnapshot ghost)
     {
-        var id = ++_morphId;
-        var duration = TimeSpan.FromMilliseconds(220);
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-
         Ghost.Source = ghost.Image;
         Ghost.Width = ghost.Width;
         Ghost.Height = ghost.Height;
         Ghost.Visibility = Visibility.Visible;
-        var oldBlur = new BlurEffect { Radius = 0, RenderingBias = RenderingBias.Performance };
-        Ghost.Effect = oldBlur;
+        Ghost.Effect = _ghostBlur;
+        HostInner.Effect = _contentBlur;
+        _morph.Reset(0);
+        _morph.Target = 1;
+    }
 
-        var fade = new DoubleAnimation(1, 0, duration) { EasingFunction = ease, FillBehavior = FillBehavior.Stop };
-        fade.Completed += (_, _) =>
-        {
-            if (id != _morphId) return; // a newer morph took over the ghost
-            Ghost.Visibility = Visibility.Collapsed;
-            Ghost.Source = null;
-            Ghost.Effect = null;
-            Ghost.Opacity = 0;
-        };
-        Ghost.BeginAnimation(OpacityProperty, fade);
-        oldBlur.BeginAnimation(BlurEffect.RadiusProperty, new DoubleAnimation(0, 10, duration) { EasingFunction = ease });
-        var shrink = new DoubleAnimation(1, 0.92, duration) { EasingFunction = ease, FillBehavior = FillBehavior.Stop };
-        GhostScale.BeginAnimation(ScaleTransform.ScaleXProperty, shrink);
-        GhostScale.BeginAnimation(ScaleTransform.ScaleYProperty, shrink);
+    private readonly BlurEffect _ghostBlur = new() { RenderingBias = RenderingBias.Performance };
+    private readonly BlurEffect _contentBlur = new() { RenderingBias = RenderingBias.Performance };
 
-        var newBlur = new BlurEffect { Radius = 10, RenderingBias = RenderingBias.Performance };
-        HostInner.Effect = newBlur;
-        var focus = new DoubleAnimation(10, 0, TimeSpan.FromMilliseconds(280))
-        {
-            EasingFunction = ease,
-            BeginTime = TimeSpan.FromMilliseconds(40),
-        };
+    private void ApplyMorph()
+    {
+        if (Ghost.Visibility != Visibility.Visible && HostInner.Effect is null) return;
+        var m = Math.Clamp(_morph.Value, 0, 1);
+        Ghost.Opacity = 1 - m;
+        GhostScale.ScaleX = GhostScale.ScaleY = 1 - 0.08 * m;
+        _ghostBlur.Radius = 10 * m;
+        _contentBlur.Radius = 10 * (1 - m);
+        if (!_morph.IsSettled) return;
+
         // An effect makes WPF render the content through a shader every frame; drop it as soon as it's sharp.
-        focus.Completed += (_, _) =>
-        {
-            if (ReferenceEquals(HostInner.Effect, newBlur)) HostInner.Effect = null;
-        };
-        newBlur.BeginAnimation(BlurEffect.RadiusProperty, focus);
+        Ghost.Visibility = Visibility.Collapsed;
+        Ghost.Source = null;
+        Ghost.Effect = null;
+        HostInner.Effect = null;
     }
 
     // ---- Split & merge -----------------------------------------------------------------------------------------
@@ -520,6 +510,8 @@ public partial class IslandWindow : Window
         SheenBrush.EndPoint = new Point(0.5 + 0.5 * tx, 1 - 0.25 * ty);
 
         HostScale.ScaleX = HostScale.ScaleY = _pop.Value;
+        HostInner.Opacity = Math.Clamp(_fade.Value, 0, 1);
+        ApplyMorph();
 
         // Content sits centred above the capsule at its final size; clip it (and the morph ghost) to the capsule.
         Host.Clip = CapsuleClip(double.IsNaN(Host.Width) ? width : Host.Width, width, height, radius);
@@ -531,6 +523,9 @@ public partial class IslandWindow : Window
     }
 
     // ---- Hide / show into the screen edge ----------------------------------------------------------------------
+
+    /// <summary>0..1 → 0..1 with zero slope at both ends, so shape changes ease in and out instead of starting hard.</summary>
+    private static double SmoothStep(double x) => x * x * (3 - 2 * x);
 
     /// <summary>
     /// Hiding pulls the island up: it flattens against the top edge of the screen while a gooey neck joins the two,
@@ -550,7 +545,7 @@ public partial class IslandWindow : Window
         }
 
         // Liquid against a wall: flatter and a little wider the further in it is.
-        var squash = Math.Clamp(t, -0.15, 1);
+        var squash = t < 0 ? Math.Max(t, -0.15) : SmoothStep(Math.Min(t, 1)); // eases in, no sudden flattening
         TuckScale.ScaleY = 1 - 0.4 * squash;
         TuckScale.ScaleX = 1 + 0.12 * squash;
         var h = height * TuckScale.ScaleY;
@@ -567,9 +562,9 @@ public partial class IslandWindow : Window
         // The neck starts as a thin strand reaching for the edge and widens into the capsule's flat top.
         var w = width * TuckScale.ScaleX;
         var flatHalf = Math.Max(2, w / 2 - radius * TuckScale.ScaleX);
-        var grow = Math.Clamp(t * 2.5, 0, 1);
+        var grow = SmoothStep(Math.Clamp(t * 2.5, 0, 1));
         var half = flatHalf * grow;
-        var spread = 18 * Math.Clamp(t * 2, 0, 1); // fillets flaring out where it meets the edge
+        var spread = 18 * SmoothStep(Math.Clamp(t * 2, 0, 1)); // fillets flaring out where it meets the edge
         var bottom = Math.Max(gap, 0) + Math.Min(h, radius) * 0.6; // overlap into the capsule hides the seam
         var cx = MainShift.X * TuckScale.ScaleX; // the capsule, not the bubble pair, is what gets pulled in
 
@@ -748,13 +743,17 @@ public partial class IslandWindow : Window
             // Pulled up into the screen edge (LayoutTuck sets opacity 0 once it's absorbed), or dripping back out.
             Root.BeginAnimation(OpacityProperty, null);
             Root.Opacity = 1;
-            _tuck.Target = hide ? 1 : 0;
+            // Hiding eases in without overshoot (it aims a little past the edge so it's gone in finite time, not
+            // creeping the last pixel); showing drips out with the bounciness setting.
+            var (stiffness, ratio) = Spring.FromMotion(Motion.Bounciness, Motion.Speed);
+            _tuck.Configure(stiffness * (hide ? 0.4 : 0.45), hide ? 1 : Math.Max(ratio, 0.6));
+            _tuck.Target = hide ? 1.12 : 0;
             _loop.Kick();
         }
         else
         {
             // Starting hidden: sit inside the edge, so the first show drips out of it.
-            _tuck.Snap(!animate && hide && Motion.EdgeHide ? 1 : 0);
+            _tuck.Snap(!animate && hide && Motion.EdgeHide ? 1.12 : 0);
             OnFrame();
             if (animate)
                 Root.BeginAnimation(OpacityProperty, new DoubleAnimation(hide ? 0 : 1, TimeSpan.FromMilliseconds(200)));

@@ -14,8 +14,10 @@
         <Canvas HorizontalAlignment="Center" VerticalAlignment="Top" Width="0" Height="0">
             <Path x:Name="EdgeNeck" Fill="Black" Visibility="Collapsed" IsHitTestVisible="False" />
         </Canvas>
+        <!-- No layout rounding for the shapes: the springs move them by fractions of a pixel each frame, and
+             snapping to whole pixels makes slow motion step. The content (Host) keeps it for crisp text. -->
         <Grid x:Name="Island" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,6,0,0"
-              RenderTransformOrigin="0.5,0"
+              RenderTransformOrigin="0.5,0" UseLayoutRounding="False"
               MouseEnter="Island_MouseEnter" MouseLeave="Island_MouseLeave" MouseMove="Island_MouseMove"
               MouseRightButtonUp="Island_MouseRightButtonUp"
               AllowDrop="True" DragEnter="Island_DragEnter" DragOver="Island_DragOver"
@@ -84,7 +86,7 @@
 
                 <!-- Content is laid out at its final size and revealed by clipping (Host) to the capsule.
                      HostInner carries the pop-in scale and the parallax tilt, inside the clip. -->
-                <Border x:Name="Host" HorizontalAlignment="Center" VerticalAlignment="Top">
+                <Border x:Name="Host" HorizontalAlignment="Center" VerticalAlignment="Top" UseLayoutRounding="True">
                     <ContentControl x:Name="HostInner" Focusable="False" RenderTransformOrigin="0.5,0.3">
                         <ContentControl.RenderTransform>
                             <TransformGroup>

@@ -98,7 +98,7 @@ public sealed class SpringLoop(Action onFrame, params Spring[] springs)
         var now = ((RenderingEventArgs)e).RenderingTime;
         if (now == _last) return;
         // First frame or a long stall: use one nominal frame instead of a huge jump.
-        var dt = _last == TimeSpan.Zero ? 1.0 / 60 : Math.Min((now - _last).TotalSeconds, 1.0 / 20);
+        var dt = _last == TimeSpan.Zero ? 1.0 / 120 : Math.Min((now - _last).TotalSeconds, 1.0 / 20);
         _last = now;
 
         var settled = true;
