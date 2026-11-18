@@ -1,33 +1,81 @@
 using System.Windows.Media;
+using DynamicIsland.Core.Settings;
 
 namespace DynamicIsland.Core;
 
-/// <summary>Damped spring, integrated with small fixed sub-steps for stability.</summary>
+/// <summary>
+/// A spring described by physics, not by a duration: how heavy the moving thing is (mass, i.e. momentum), how hard
+/// the spring pulls it to its target (stiffness) and how much friction slows it (damping). How long a move takes and
+/// whether it overshoots both fall out of these three.
+/// </summary>
+public readonly record struct SpringParams(double Mass, double Stiffness, double Damping)
+{
+    /// <summary>The island's original feel: damping ratio ≈ 0.72.</summary>
+    public static SpringParams Default => new(1, 320, 26);
+
+    /// <summary>1 = critically damped (fastest without overshoot), below 1 overshoots, above 1 is sluggish.</summary>
+    public double DampingRatio => Damping / (2 * Math.Sqrt(Stiffness * Mass));
+
+    /// <summary>Stiffer by <paramref name="factor"/> with the same damping ratio (same bounce, faster or slower).</summary>
+    public SpringParams WithStiffness(double factor) =>
+        this with { Stiffness = Stiffness * factor, Damping = Damping * Math.Sqrt(factor) };
+
+    public SpringParams WithDampingRatio(double ratio) => this with { Damping = 2 * ratio * Math.Sqrt(Stiffness * Mass) };
+
+    /// <summary>Same mass and stiffness, damped just enough not to overshoot (opacity, blur, hiding).</summary>
+    public SpringParams Critical() => WithDampingRatio(1);
+
+    /// <summary>Natural frequency ω = √(k / m), in radians per second: how fast it would swing without friction.</summary>
+    public double Omega => Math.Sqrt(Stiffness / Mass);
+
+    /// <summary>
+    /// The settings as physics. Damping is kept at least 0.3 × critical, so a heavy, loose combination still settles
+    /// in a couple of seconds instead of wobbling for ten.
+    /// </summary>
+    public static SpringParams FromSettings(MotionSettings m)
+    {
+        var p = new SpringParams(Math.Clamp(m.Mass, 50, 300) / 100.0, Math.Clamp(m.Stiffness, 100, 600), Math.Clamp(m.Damping, 5, 60));
+        return p.DampingRatio < MinDampingRatio ? p.WithDampingRatio(MinDampingRatio) : p;
+    }
+
+    public const double MinDampingRatio = 0.3;
+}
+
+/// <summary>Damped mass on a spring (F = −k·x − c·v, a = F / m), integrated with small fixed sub-steps.</summary>
 public sealed class Spring
 {
-    private double _stiffness;
-    private double _damping;
+    private SpringParams _p;
 
-    public Spring(double value, double stiffness = 320, double dampingRatio = 0.72, double tolerance = 0.05)
+    public Spring(double value, SpringParams? physics = null, double tolerance = 0.05)
     {
         Value = Target = value;
         Tolerance = tolerance;
-        Configure(stiffness, dampingRatio);
+        _p = physics ?? SpringParams.Default;
     }
 
     public double Value { get; private set; }
     public double Target { get; set; }
     public double Velocity { get; private set; }
+    public SpringParams Physics => _p;
 
     /// <summary>How close (in the spring's own units, and per second for velocity) counts as settled.</summary>
     public double Tolerance { get; }
 
     public bool IsSettled => Math.Abs(Value - Target) < Tolerance && Math.Abs(Velocity) < Tolerance;
 
-    public void Configure(double stiffness, double dampingRatio)
+    public void Configure(SpringParams physics) => _p = physics;
+
+    /// <summary>
+    /// Moves the target, keeping the current momentum: a reversal mid-move carries on for a moment and is then pulled
+    /// back, it never restarts. From rest, <paramref name="launch"/> kicks it off toward the new target at
+    /// launch × distance × ω (ω = √(k/m), so heavier things take off slower): a snappy start that the damping then
+    /// settles softly. With launch 1 a critically damped spring moves as a pure exponential ease-out.
+    /// </summary>
+    public void Retarget(double target, double launch = 0)
     {
-        _stiffness = stiffness;
-        _damping = 2 * dampingRatio * Math.Sqrt(stiffness);
+        if (launch > 0 && IsSettled && Math.Abs(target - Value) >= Tolerance)
+            Velocity += (target - Value) * launch * _p.Omega;
+        Target = target;
     }
 
     /// <summary>Jumps to <paramref name="value"/> at rest, without animating.</summary>
@@ -50,8 +98,8 @@ public sealed class Spring
         for (var t = 0.0; t < dt; t += sub)
         {
             var h = Math.Min(sub, dt - t);
-            var force = -_stiffness * (Value - Target) - _damping * Velocity;
-            Velocity += force * h;
+            var force = -_p.Stiffness * (Value - Target) - _p.Damping * Velocity;
+            Velocity += force / _p.Mass * h;
             Value += Velocity * h;
         }
         if (IsSettled)
@@ -59,17 +107,6 @@ public sealed class Spring
             Value = Target;
             Velocity = 0;
         }
-    }
-
-    /// <summary>
-    /// Maps the Motion settings to spring constants. Bounciness 0 is critically damped (no overshoot), 50 is the
-    /// original island feel (damping ratio ≈ 0.72), 100 is very springy. Speed scales the natural frequency.
-    /// </summary>
-    public static (double Stiffness, double DampingRatio) FromMotion(int bounciness, int speed)
-    {
-        var b = Math.Clamp(bounciness, 0, 100) / 100.0;
-        var s = Math.Clamp(speed, 50, 150) / 100.0;
-        return (320 * s * s, 1.0 - 0.55 * b);
     }
 }
 

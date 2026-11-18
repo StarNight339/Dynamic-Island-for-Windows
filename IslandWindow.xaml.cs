@@ -21,8 +21,6 @@ public partial class IslandWindow : Window
     /// <summary>Space between the capsule and the split-off bubble.</summary>
     private const double BubbleGap = 8;
 
-    /// <summary>The gooey neck between capsule and bubble snaps once they are this far apart.</summary>
-    private const double BridgeReach = 14;
 
     private double _expandedRadius = 36;
     private double _scale = 1;
@@ -41,6 +39,7 @@ public partial class IslandWindow : Window
     private readonly Spring _width, _height, _radius; // the capsule
     private readonly Spring _pop;                      // content scale when it changes
     private readonly Spring _fade;                     // content opacity when it changes, 0..1
+    private readonly Spring _blend;                    // content: compact (0) ↔ expanded (1) layout, lags the container
     private readonly Spring _morph;                    // old content → new content, 0..1
     private readonly Spring _split;                    // 0 = bubble merged into the capsule, 1 = split off
     private readonly Spring _tiltX, _tiltY;            // pointer over the open island, -1..1
@@ -113,16 +112,18 @@ public partial class IslandWindow : Window
         _radius = new Spring(initial.Height / 2);
         _pop = new Spring(1, tolerance: 0.0005);
         _fade = new Spring(1, tolerance: 0.002);
+        _blend = new Spring(0, tolerance: 0.002);
         _morph = new Spring(1, tolerance: 0.002);
         _split = new Spring(0, tolerance: 0.002);
         _tiltX = new Spring(0, tolerance: 0.002);
         _tiltY = new Spring(0, tolerance: 0.002);
         _tuck = new Spring(0, tolerance: 0.002);
-        _loop = new SpringLoop(OnFrame, _width, _height, _radius, _pop, _fade, _morph, _split, _tiltX, _tiltY, _tuck);
+        _loop = new SpringLoop(OnFrame, _width, _height, _radius, _pop, _fade, _blend, _morph, _split, _tiltX, _tiltY, _tuck);
         ApplyMotionSettings();
 
-        // The theme overlays follow the capsule's parallax.
-        PillTexture.RenderTransform = PillSheen.RenderTransform = PillParallax;
+        // The theme overlays move with the capsule (squash + parallax).
+        PillTexture.RenderTransform = PillSheen.RenderTransform = PillTransform;
+        PillTexture.RenderTransformOrigin = PillSheen.RenderTransformOrigin = new Point(0.5, 0);
 
         _activities.CurrentChanged += Render;
         _activities.SecondaryChanged += Render;
@@ -161,20 +162,33 @@ public partial class IslandWindow : Window
         OnFrame();
     }
 
-    /// <summary>Spring constants from the Motion settings (bounciness / speed).</summary>
+    /// <summary>
+    /// Every spring is the island's physics (mass / stiffness / damping from the Motion settings) or derived from it,
+    /// so changing the weight or friction changes everything consistently.
+    /// </summary>
     private void ApplyMotionSettings()
     {
-        var (stiffness, ratio) = Spring.FromMotion(Motion.Bounciness, Motion.Speed);
-        _width.Configure(stiffness, ratio);
-        _height.Configure(stiffness, ratio);
-        _radius.Configure(stiffness, Math.Min(1, ratio + 0.18)); // corners settle calmer than the size
-        _pop.Configure(stiffness * 1.3, ratio);
-        _fade.Configure(stiffness * 0.9, 1); // no overshoot for opacity and blur
-        _morph.Configure(stiffness * 0.8, 1);
-        _split.Configure(stiffness * 0.8, ratio); // a touch slower, so the pull-apart reads as gooey
-        _tiltX.Configure(140, 0.9); // smoothing the pointer, not bouncing
-        _tiltY.Configure(140, 0.9);
+        var p = SpringParams.FromSettings(Motion);
+        // Container: the settings as they are.
+        _width.Configure(p);
+        _height.Configure(p);
+        _radius.Configure(p.WithDampingRatio(Math.Min(1, p.DampingRatio + 0.18))); // corners settle calmer
+        _split.Configure(p.WithStiffness(0.8)); // a touch slower, so the pull-apart reads as liquid
+        // Content: softer and critically damped, so it follows the container a beat later and never wobbles.
+        _blend.Configure(p.WithStiffness(0.7).Critical());
+        _fade.Configure(p.WithStiffness(0.9).Critical());
+        _morph.Configure(p.WithStiffness(0.8).Critical());
+        _pop.Configure(p.WithStiffness(1.3));
+        // Pointer smoothing: light and calm whatever the island weighs.
+        _tiltX.Configure(new SpringParams(1, 140, 0).WithDampingRatio(0.9));
+        _tiltY.Configure(new SpringParams(1, 140, 0).WithDampingRatio(0.9));
     }
+
+    /// <summary>
+    /// The container's take-off from rest, as a fraction of its natural frequency: it shoots off toward the new shape
+    /// and the damping brakes it softly (see <see cref="Spring.Retarget"/>).
+    /// </summary>
+    private const double ContainerLaunch = 0.6;
 
     protected override void OnClosed(EventArgs e)
     {
@@ -243,7 +257,6 @@ public partial class IslandWindow : Window
         var expanded = view.CanExpand && (_hover || shownActivity?.AutoExpand == true);
 
         var swapped = !ReferenceEquals(view, _shown);
-        var layoutChanged = swapped || view.IsExpanded != expanded;
         MorphSnapshot? ghost = null;
         if (swapped)
         {
@@ -257,12 +270,20 @@ public partial class IslandWindow : Window
             : expanded ? IslandState.Expanded
             : IslandState.Compact;
 
+        // Content: laid out with room for both layouts, which cross-fade as the island opens / closes. Only retargeted,
+        // never reset, so changing your mind halfway reverses smoothly from wherever it is.
+        var layout = view.LayoutSize;
+        Host.Width = layout.Width;
+        Host.Height = layout.Height;
+        if (swapped) _blend.Snap(expanded ? 1 : 0); // a new activity: the morph covers the change instead
+        else _blend.Target = expanded ? 1 : 0;
+        view.Blend(_blend.Value, _blend.IsSettled);
+
+        // Container: momentum carries over (Retarget), and from rest it launches toward the new shape.
         var size = view.CurrentSize;
-        Host.Width = size.Width;
-        Host.Height = size.Height;
-        _width.Target = size.Width;
-        _height.Target = size.Height;
-        _radius.Target = expanded ? _expandedRadius : size.Height / 2;
+        _width.Retarget(size.Width, ContainerLaunch);
+        _height.Retarget(size.Height, ContainerLaunch);
+        _radius.Retarget(expanded ? _expandedRadius : size.Height / 2);
 
         // Split & merge: the runner-up splits off while the island is a compact pill, and merges back otherwise.
         SetBubble(expanded ? null : secondary, view.CompactSize.Height);
@@ -273,20 +294,22 @@ public partial class IslandWindow : Window
             _tiltY.Target = 0;
         }
 
-        if (layoutChanged) FadeInContent(scaleFrom: swapped ? 0.88 : 0.95, ghost);
+        if (swapped) FadeInContent(scaleFrom: 0.88, ghost);
         _loop.Kick();
         UpdateVisibility(); // an important notification breaks through a hide; the island hides again once it's gone
     }
 
+    /// <summary>A different activity's content arrives: it fades and pops in (the old one morphs out over it).</summary>
     private void FadeInContent(double scaleFrom, MorphSnapshot? ghost)
     {
         // All on springs in the same loop as the capsule, so every part moves at the display's full frame rate
-        // (WPF animations stop at 60 fps) and in step with each other. Critically damped: a soft ease in and out.
+        // (WPF animations stop at 60 fps) and in step with each other. New content always starts unseen.
         _fade.Reset(0);
         _fade.Target = 1;
 
-        // Spring physics: the content pops in and overshoots a little with the bounciness setting.
-        _pop.Reset(scaleFrom);
+        // Pops in with the island's own spring. If a pop is already under way, keep its momentum instead of
+        // jumping back to the start.
+        if (_pop.IsSettled) _pop.Reset(scaleFrom);
         _pop.Target = 1;
 
         if (ghost is { } g) Morph(g);
@@ -408,10 +431,10 @@ public partial class IslandWindow : Window
         BubbleIcon.Foreground = info.Accent;
     }
 
-    /// <summary>Places the bubble and the neck for the current split amount; returns the capsule's sideways shift.</summary>
-    private double LayoutBubble(double pillWidth)
+    /// <summary>Places the bubble and the gooey neck for the current split amount; returns the capsule's sideways shift.</summary>
+    private double LayoutBubble(double pillWidth, double pillHeight, double pillRadius)
     {
-        var split = _split.Value; // may overshoot past 1 with bounciness
+        var split = _split.Value; // may overshoot past 1 with a bouncy spring
         var d = _bubbleSize;
         var shift = -(BubbleGap + d) / 2 * split; // keep capsule + bubble centred as a pair
         MainShift.X = shift;
@@ -424,44 +447,37 @@ public partial class IslandWindow : Window
         Bubble.Visibility = Visibility.Visible;
 
         // Merged, the bubble hides under the capsule's right end; split, it sits a gap to its right.
-        var pillRight = shift + pillWidth / 2 * MainScale.ScaleX;
+        var pillRight = shift + pillWidth / 2;
         var centre = pillRight - d / 2 + (BubbleGap + d) * split;
         var scale = Math.Clamp(0.5 + 0.5 * split, 0.5, 1.1);
         BubbleShift.X = centre;
         BubbleScale.ScaleX = BubbleScale.ScaleY = scale;
         Bubble.Opacity = Bridge.Opacity = Math.Clamp(split * 3, 0, 1);
 
-        DrawBridge(pillRight, centre - d / 2 * scale, d);
+        // Metaball between the capsule's round right end and the bubble.
+        var r1 = Math.Min(pillRadius, pillHeight / 2);
+        DrawBridge(new Point(pillRight - r1, pillHeight / 2), r1, new Point(centre, d / 2), d / 2 * scale);
         return shift;
     }
 
     /// <summary>
-    /// The gooey neck: a pinched band from inside the capsule's end to inside the bubble, whose waist thins as the
-    /// gap grows and snaps at <see cref="BridgeReach"/>. Coordinates are relative to the island's centre line.
+    /// The gooey neck: as capsule and bubble come close, their outlines reach for each other and join like two drops
+    /// of liquid; pulled apart, the neck thins and snaps (<see cref="Metaball"/>). Island coordinates, centre line x = 0.
     /// </summary>
-    private void DrawBridge(double pillRight, double bubbleLeft, double d)
+    private void DrawBridge(Point c1, double r1, Point c2, double r2)
     {
-        var gap = bubbleLeft - pillRight;
-        var half = d / 2 * 0.7; // where the neck joins capsule and bubble
-        var waist = half * Math.Pow(1 - Math.Clamp(gap / BridgeReach, 0, 1), 1.5);
-        if (gap >= BridgeReach || waist < 0.6)
+        if (Metaball.Between(c1, r1, c2, r2) is not { } m)
         {
             Bridge.Visibility = Visibility.Collapsed;
             return;
         }
-
-        var cy = d / 2;
-        var left = pillRight - 6;
-        var right = bubbleLeft + 6;
-        var mid = (left + right) / 2;
-        var control = 2 * waist - half; // puts the curve's midpoint exactly at the waist
         var geometry = new StreamGeometry();
         using (var g = geometry.Open())
         {
-            g.BeginFigure(new Point(left, cy - half), true, true);
-            g.QuadraticBezierTo(new Point(mid, cy - control), new Point(right, cy - half), true, true);
-            g.LineTo(new Point(right, cy + half), true, true);
-            g.QuadraticBezierTo(new Point(mid, cy + control), new Point(left, cy + half), true, true);
+            g.BeginFigure(m.P1, true, true);
+            g.BezierTo(m.H1, m.H3, m.P3, true, true);
+            g.LineTo(m.P4, true, true);
+            g.BezierTo(m.H4, m.H2, m.P2, true, true);
         }
         geometry.Freeze();
         Bridge.Data = geometry;
@@ -487,10 +503,14 @@ public partial class IslandWindow : Window
             overlay.CornerRadius = new CornerRadius(radius);
         }
 
-        // Squash & stretch: the capsule stretches along the way it's growing, by how fast it grows (strain rate).
+        // Squash & stretch: the container stretches along the way it's growing, by how fast it grows (strain rate).
+        // Only the container: the content is clipped to the stretched shape but keeps its own proportions.
         var (sx, sy) = Motion.SquashStretch ? Squash(width, height) : (1.0, 1.0);
-        MainScale.ScaleX = sx;
-        MainScale.ScaleY = sy;
+        PillSquash.ScaleX = sx;
+        PillSquash.ScaleY = sy;
+        var shapeW = width * sx;
+        var shapeH = height * sy;
+        var shapeR = radius * Math.Min(sx, sy);
 
         // Parallax & tilt: the capsule moves a little, the content more and skewed, the sheen follows the light.
         var tx = _tiltX.Value;
@@ -511,14 +531,15 @@ public partial class IslandWindow : Window
 
         HostScale.ScaleX = HostScale.ScaleY = _pop.Value;
         HostInner.Opacity = Math.Clamp(_fade.Value, 0, 1);
+        _shown?.Blend(_blend.Value, _blend.IsSettled);
         ApplyMorph();
 
-        // Content sits centred above the capsule at its final size; clip it (and the morph ghost) to the capsule.
-        Host.Clip = CapsuleClip(double.IsNaN(Host.Width) ? width : Host.Width, width, height, radius);
-        if (Ghost.Visibility == Visibility.Visible) Ghost.Clip = CapsuleClip(Ghost.Width, width, height, radius);
+        // Content sits centred above the capsule; clip it (and the morph ghost) to the container's current shape.
+        Host.Clip = CapsuleClip(double.IsNaN(Host.Width) ? shapeW : Host.Width, shapeW, shapeH, shapeR);
+        if (Ghost.Visibility == Visibility.Visible) Ghost.Clip = CapsuleClip(Ghost.Width, shapeW, shapeH, shapeR);
 
-        LayoutBubble(width);
-        LayoutTuck(width * sx, height * sy, radius);
+        LayoutBubble(shapeW, shapeH, shapeR);
+        LayoutTuck(shapeW, shapeH, radius);
         if (_effect == ThemeEffects.Acrylic && !_hidden) ClipBackdrop();
     }
 
@@ -657,9 +678,9 @@ public partial class IslandWindow : Window
         // Squash, split shift, parallax and the hide-into-the-edge tuck all move the capsule.
         var tx = TuckScale.ScaleX;
         var ty = TuckScale.ScaleY;
-        var width = Pill.Width * MainScale.ScaleX * tx;
-        var height = Pill.Height * MainScale.ScaleY * ty;
-        var radius = Pill.CornerRadius.TopLeft * Math.Min(MainScale.ScaleX * tx, MainScale.ScaleY * ty);
+        var width = Pill.Width * PillSquash.ScaleX * tx;
+        var height = Pill.Height * PillSquash.ScaleY * ty;
+        var radius = Pill.CornerRadius.TopLeft * Math.Min(PillSquash.ScaleX * tx, PillSquash.ScaleY * ty);
         var left = BaseWidth / 2 + (MainShift.X + PillParallax.X) * tx - width / 2;
         var top = IslandTop + TuckShift.Y + PillParallax.Y * ty;
         Span<(int, int, int, int, int)> rects = stackalloc (int, int, int, int, int)[2];
@@ -744,9 +765,11 @@ public partial class IslandWindow : Window
             Root.BeginAnimation(OpacityProperty, null);
             Root.Opacity = 1;
             // Hiding eases in without overshoot (it aims a little past the edge so it's gone in finite time, not
-            // creeping the last pixel); showing drips out with the bounciness setting.
-            var (stiffness, ratio) = Spring.FromMotion(Motion.Bounciness, Motion.Speed);
-            _tuck.Configure(stiffness * (hide ? 0.4 : 0.45), hide ? 1 : Math.Max(ratio, 0.6));
+            // creeping the last pixel); showing drips out with the island's own bounce (capped so it can't wobble).
+            var p = SpringParams.FromSettings(Motion);
+            _tuck.Configure(hide
+                ? p.WithStiffness(0.4).Critical()
+                : p.WithStiffness(0.45).WithDampingRatio(Math.Max(p.DampingRatio, 0.6)));
             _tuck.Target = hide ? 1.12 : 0;
             _loop.Kick();
         }

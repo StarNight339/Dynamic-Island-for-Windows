@@ -23,8 +23,7 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal(new[] { 1, 5, 10, 25 }, store.Get<TimerSettings>().Presets);
         var motion = store.Get<MotionSettings>();
         Assert.True(motion.Morphing && motion.SquashStretch && motion.SplitMerge && motion.ParallaxTilt);
-        Assert.Equal(50, motion.Bounciness);
-        Assert.Equal(100, motion.Speed);
+        Assert.Equal((100, 320, 26), (motion.Mass, motion.Stiffness, motion.Damping));
     });
 
     [Fact]
@@ -33,13 +32,13 @@ public sealed class SettingsStoreTests : IDisposable
         var store = new SettingsStore(FilePath);
         var motion = store.Get<MotionSettings>();
         motion.SplitMerge = false;
-        motion.Bounciness = 80;
+        motion.Mass = 180;
         store.Save<MotionSettings>();
         store.Flush();
 
         var reloaded = new SettingsStore(FilePath).Get<MotionSettings>();
         Assert.False(reloaded.SplitMerge);
-        Assert.Equal(80, reloaded.Bounciness);
+        Assert.Equal(180, reloaded.Mass);
         Assert.True(reloaded.Morphing);
     });
 

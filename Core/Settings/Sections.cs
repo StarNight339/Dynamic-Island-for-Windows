@@ -97,11 +97,16 @@ public sealed class MotionSettings : ISettingsModel
     /// <summary>Hiding pulls the island up into the top edge of the screen (instead of fading it out).</summary>
     public bool EdgeHide { get; set; } = true;
 
-    /// <summary>0 = no overshoot, 50 = the original feel, 100 = very springy.</summary>
-    public int Bounciness { get; set; } = 50;
+    // The island's springs are physics, not durations (see SpringParams). Defaults are the original feel.
 
-    /// <summary>Spring speed in percent (50–150).</summary>
-    public int Speed { get; set; } = 100;
+    /// <summary>Weight of the island in percent of 1 (50–300). Heavier carries more momentum: slower, swings further.</summary>
+    public int Mass { get; set; } = 100;
+
+    /// <summary>How hard the spring pulls toward the target (100–600). Stiffer is faster.</summary>
+    public int Stiffness { get; set; } = 320;
+
+    /// <summary>Friction (5–60). Less bounces more; around 2·√(stiffness·mass) there's no overshoot at all.</summary>
+    public int Damping { get; set; } = 26;
 }
 
 public sealed class ThemeSettings : ISettingsModel

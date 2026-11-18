@@ -48,19 +48,21 @@
                 </Grid>
             </Border>
 
-            <!-- The capsule and its content. Squash & stretch scales it; split & merge shifts it left. -->
-            <Grid x:Name="Main" RenderTransformOrigin="0.5,0">
+            <!-- The capsule and its content. Split & merge shifts both left. -->
+            <Grid x:Name="Main">
                 <Grid.RenderTransform>
-                    <TransformGroup>
-                        <ScaleTransform x:Name="MainScale" />
-                        <TranslateTransform x:Name="MainShift" />
-                    </TransformGroup>
+                    <TranslateTransform x:Name="MainShift" />
                 </Grid.RenderTransform>
 
-                <!-- The black capsule: its size and corner radius are driven by springs. -->
-                <Border x:Name="Pill" Background="Black" HorizontalAlignment="Center" VerticalAlignment="Top">
+                <!-- The black capsule (container): size and corners spring on their own; squash & stretch and
+                     parallax move only the container layers, never the content, so text keeps its proportions. -->
+                <Border x:Name="Pill" Background="Black" HorizontalAlignment="Center" VerticalAlignment="Top"
+                        RenderTransformOrigin="0.5,0">
                     <Border.RenderTransform>
-                        <TranslateTransform x:Name="PillParallax" />
+                        <TransformGroup x:Name="PillTransform">
+                            <ScaleTransform x:Name="PillSquash" />
+                            <TranslateTransform x:Name="PillParallax" />
+                        </TransformGroup>
                     </Border.RenderTransform>
                 </Border>
                 <!-- Theme overlays, sized with the capsule every frame: "mossy" grain and the glass sheen. -->
