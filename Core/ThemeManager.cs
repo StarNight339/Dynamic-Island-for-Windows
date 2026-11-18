@@ -7,14 +7,11 @@ namespace DynamicIsland.Core;
 
 /// <summary>
 /// Applies <see cref="ThemeSettings"/> to the island, live: the capsule's background (solid / gradient / mesh /
-/// glass / acrylic), text colours that stay readable on it, accents, font, size and corner radius.
+/// glass), text colours and accents that stay readable on it (by contrast ratio), font, size and corner radius.
 /// Text and surface brushes go into the island window's resources only, so the settings window keeps its own look.
 /// </summary>
 public sealed class ThemeManager
 {
-    /// <summary>Above this average luminance the island switches to dark text.</summary>
-    internal const double LightBackgroundThreshold = 0.3;
-
     private static readonly Color DarkText = Color.FromRgb(0x1C, 0x1C, 0x1E);
 
     private readonly IslandWindow _window;
@@ -46,34 +43,82 @@ public sealed class ThemeManager
         var t = _settings.Get<ThemeSettings>();
         StopAnimations();
 
+        var effect = ThemeEffects.Normalize(t.Effect);
         var background = ParseColor(t.Background, Colors.Black);
-        var alpha = (byte)Math.Round(Math.Clamp(t.Opacity, 40, 100) / 100.0 * 255);
+        // Glass may go thinner than the rest, but never so thin that text gets lost on a busy desktop.
+        var opacity = Math.Clamp(t.Opacity, effect == ThemeEffects.Glass ? 30 : 40, 100) / 100.0;
+        var alpha = (byte)Math.Round(opacity * 255);
         var mesh = (t.MeshColors.Count > 0 ? t.MeshColors : new ThemeSettings().MeshColors)
             .Select(c => ParseColor(c, Colors.Transparent)).ToList();
         var gradientTo = ParseColor(t.GradientTo, background);
 
-        var lightBackground = t.Effect switch
+        // What the text actually sits on, as one colour: the basis for readable text and accents.
+        var surface = effect switch
         {
-            ThemeEffects.Gradient => IsLight([background, gradientTo]),
-            ThemeEffects.Mesh => IsLightMesh(background, mesh),
-            _ => IsLight([background]),
+            ThemeEffects.Gradient => Mix(background, gradientTo, 0.5),
+            ThemeEffects.Mesh => MeshSurface(background, mesh),
+            ThemeEffects.Glass => GlassSurface(background, opacity),
+            _ => background,
         };
-        ApplyTextColors(lightBackground);
-        ApplyAccents(t);
+        var darkText = PrefersDarkText(surface);
+        ApplyTextColors(darkText);
+        ApplyAccents(t, surface);
         ApplyFont(t.Font);
 
-        var effect = ThemeEffects.All.Contains(t.Effect) ? t.Effect : ThemeEffects.Solid;
         var pill = effect switch
         {
             ThemeEffects.Gradient => CreateGradient(WithAlpha(background, alpha), WithAlpha(gradientTo, alpha), t),
             ThemeEffects.Mesh => CreateMesh(WithAlpha(background, alpha), mesh, alpha, t),
-            // The blur shows through, so keep the capsule light; it must stay above 0 alpha or it stops taking the mouse.
-            ThemeEffects.Acrylic => Freeze(new SolidColorBrush(WithAlpha(background, (byte)Math.Max(2, alpha / 4)))),
+            // The desktop shows through the tint (frosted by the grain overlay and lit by the rim).
+            ThemeEffects.Glass => Freeze(new SolidColorBrush(WithAlpha(background, alpha))),
             _ => Freeze(new SolidColorBrush(WithAlpha(background, alpha))),
         };
 
-        _window.ApplyLook(pill, effect, t.Texture, Math.Clamp(t.TextureStrength, 1, 10) / 10.0, WithAlpha(background, alpha));
+        _window.ApplyLook(pill, effect, t.Texture, Math.Clamp(t.TextureStrength, 1, 10) / 10.0, darkText);
         _window.ApplyShape(Math.Clamp(t.Scale, 80, 130) / 100.0, Math.Clamp(t.CornerRadius, 12, 48));
+    }
+
+    /// <summary>The desktop under glass is unknown; assume a mid-dark one.</summary>
+    internal static readonly Color AssumedDesktop = Color.FromRgb(0x50, 0x50, 0x55);
+
+    public static Color GlassSurface(Color tint, double opacity) => Mix(AssumedDesktop, tint, Math.Clamp(opacity, 0, 1));
+
+    /// <summary>Mesh blobs fade to transparent, so the base colour shows through about half the surface.</summary>
+    public static Color MeshSurface(Color background, IReadOnlyList<Color> blobs)
+    {
+        if (blobs.Count == 0) return background;
+        var avg = Color.FromRgb((byte)blobs.Average(c => c.R), (byte)blobs.Average(c => c.G), (byte)blobs.Average(c => c.B));
+        return Mix(background, avg, 0.5);
+    }
+
+    public static Color Mix(Color a, Color b, double t) => Color.FromRgb(
+        (byte)Math.Round(a.R + (b.R - a.R) * t), (byte)Math.Round(a.G + (b.G - a.G) * t), (byte)Math.Round(a.B + (b.B - a.B) * t));
+
+    /// <summary>WCAG contrast ratio between two colours, 1 (none) to 21 (black on white).</summary>
+    public static double Contrast(Color a, Color b)
+    {
+        var la = Luminance(a);
+        var lb = Luminance(b);
+        return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
+    }
+
+    /// <summary>Dark text when it contrasts more with <paramref name="surface"/> than white does.</summary>
+    public static bool PrefersDarkText(Color surface) => Contrast(DarkText, surface) > Contrast(Colors.White, surface);
+
+    /// <summary>
+    /// <paramref name="accent"/> made readable on <paramref name="surface"/>: if it's under <paramref name="minimum"/>:1
+    /// contrast, it's mixed toward white (dark surface) or black (light surface) just until it is, keeping its hue.
+    /// </summary>
+    public static Color EnsureContrast(Color accent, Color surface, double minimum = 3)
+    {
+        if (Contrast(accent, surface) >= minimum) return accent;
+        var toward = PrefersDarkText(surface) ? Colors.Black : Colors.White;
+        for (var step = 1; step <= 20; step++)
+        {
+            var c = Mix(accent, toward, step / 20.0);
+            if (Contrast(c, surface) >= minimum) return c;
+        }
+        return toward;
     }
 
     // ---- pure helpers (unit-tested) ----
@@ -109,14 +154,6 @@ public sealed class ThemeManager
         return 0.2126 * Channel(c.R) + 0.7152 * Channel(c.G) + 0.0722 * Channel(c.B);
     }
 
-    public static bool IsLight(IReadOnlyCollection<Color> colors) =>
-        colors.Count > 0 && colors.Average(Luminance) > LightBackgroundThreshold;
-
-    /// <summary>Mesh blobs fade to transparent, so the base colour shows through about half the surface.</summary>
-    public static bool IsLightMesh(Color background, IReadOnlyCollection<Color> blobs) =>
-        0.5 * Luminance(background) + 0.5 * (blobs.Count > 0 ? blobs.Average(Luminance) : Luminance(background))
-        > LightBackgroundThreshold;
-
     // ---- resources ----
 
     private void ApplyTextColors(bool lightBackground)
@@ -132,15 +169,26 @@ public sealed class ThemeManager
         r["SurfaceBase"] = SolidBrush(lightBackground ? Color.FromRgb(0xF2, 0xF2, 0xF7) : Color.FromRgb(0x1C, 0x1C, 0x1E), 0xFF);
     }
 
-    private static void ApplyAccents(ThemeSettings t)
+    /// <summary>
+    /// The accents as chosen go to the app (settings window); the island gets them nudged to at least 3:1 contrast
+    /// against its own surface, so an orange timer or a green "done" never vanishes on a light or colourful theme.
+    /// </summary>
+    private void ApplyAccents(ThemeSettings t, Color surface)
     {
         var defaults = new ThemeSettings();
-        var accent = t.UseWindowsAccent ? SystemParameters.WindowGlassColor : ParseColor(t.Accent, ParseColor(defaults.Accent, Colors.Orange));
+        var accents = new (string Key, Color Color)[]
+        {
+            ("AccentClaude", t.UseWindowsAccent ? SystemParameters.WindowGlassColor : ParseColor(t.Accent, ParseColor(defaults.Accent, Colors.Orange))),
+            ("AccentGreen", ParseColor(t.Green, ParseColor(defaults.Green, Colors.Green))),
+            ("AccentOrange", ParseColor(t.Orange, ParseColor(defaults.Orange, Colors.Orange))),
+            ("AccentRed", ParseColor(t.Red, ParseColor(defaults.Red, Colors.Red))),
+        };
         var app = Application.Current.Resources;
-        app["AccentClaude"] = SolidBrush(accent, 0xFF);
-        app["AccentGreen"] = SolidBrush(ParseColor(t.Green, ParseColor(defaults.Green, Colors.Green)), 0xFF);
-        app["AccentOrange"] = SolidBrush(ParseColor(t.Orange, ParseColor(defaults.Orange, Colors.Orange)), 0xFF);
-        app["AccentRed"] = SolidBrush(ParseColor(t.Red, ParseColor(defaults.Red, Colors.Red)), 0xFF);
+        foreach (var (key, color) in accents)
+        {
+            app[key] = SolidBrush(color, 0xFF);
+            _window.Resources[key] = SolidBrush(EnsureContrast(color, surface), 0xFF);
+        }
     }
 
     private void ApplyFont(string font)

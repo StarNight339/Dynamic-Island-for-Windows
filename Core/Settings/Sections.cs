@@ -119,12 +119,12 @@ public sealed class ThemeSettings : ISettingsModel
     /// <summary>Name of the preset last chosen, or "Custom" once something was changed by hand.</summary>
     public string Preset { get; set; } = "Dark";
 
-    /// <summary>Solid, Gradient, Mesh, Glass or Acrylic.</summary>
+    /// <summary>Solid, Gradient, Mesh or Glass (see <see cref="ThemeEffects"/>).</summary>
     public string Effect { get; set; } = ThemeEffects.Solid;
 
     public string Background { get; set; } = "#000000";
 
-    /// <summary>Background opacity in percent (40–100).</summary>
+    /// <summary>Background opacity in percent (30–100): how much of the desktop shows through.</summary>
     public int Opacity { get; set; } = 100;
 
     public string GradientTo { get; set; } = "#1B2A6B";
@@ -162,32 +162,52 @@ public static class ThemeEffects
     public const string Solid = "Solid";
     public const string Gradient = "Gradient";
     public const string Mesh = "Mesh";
+
+    /// <summary>
+    /// iOS-style frosted glass: a see-through tint with a fine frost grain, a bright rim and a top highlight.
+    /// Not a live blur: Windows 11 draws its blur APIs as a solid box over overlay windows like the island.
+    /// </summary>
     public const string Glass = "Glass";
+
+    /// <summary>Older name of the see-through look; read as <see cref="Glass"/>.</summary>
     public const string Acrylic = "Acrylic";
 
-    public static readonly string[] All = [Solid, Gradient, Mesh, Glass, Acrylic];
+    public static readonly string[] All = [Solid, Gradient, Mesh, Glass];
+
+    /// <summary>A saved effect as one of <see cref="All"/> (older "Acrylic" is now Glass; unknown is Solid).</summary>
+    public static string Normalize(string? effect) => effect switch
+    {
+        Acrylic => Glass,
+        _ when All.Contains(effect) => effect!,
+        _ => Solid,
+    };
 }
 
-/// <summary>Ready-made looks. Applying one overwrites the look fields but keeps size, corners and font.</summary>
+/// <summary>
+/// Ready-made looks. A preset sets the colours and effect only; size, corners and font stay as the user set them.
+/// Every preset keeps the text and accents readable (see ThemeManager's contrast checks).
+/// </summary>
 public static class ThemePresets
 {
     public const string Custom = "Custom";
 
-    public static readonly string[] Names = ["Dark", "Light", "Midnight", "Glass", "Acrylic", "Sunset", "Aurora", "Mesh", "Moss"];
+    public static readonly string[] Names = ["Dark", "Graphite", "Light", "Glass", "Glass Light", "Midnight", "Aurora", "Sunset"];
 
     /// <summary>Returns false (and changes nothing) for an unknown name.</summary>
     public static bool Apply(string name, ThemeSettings t)
     {
         var defaults = new ThemeSettings();
-        void Look(string effect, string background, int opacity = 100)
+        void Look(string effect, string background, int opacity = 100, string? accent = null)
         {
             t.Effect = effect;
             t.Background = background;
             t.Opacity = opacity;
             t.Texture = false;
             t.AnimateColors = false;
-            t.Accent = defaults.Accent;
+            t.Accent = accent ?? defaults.Accent;
             t.Green = defaults.Green;
+            t.Orange = defaults.Orange;
+            t.Red = defaults.Red;
         }
 
         switch (name)
@@ -195,41 +215,33 @@ public static class ThemePresets
             case "Dark":
                 Look(ThemeEffects.Solid, "#000000");
                 break;
-            case "Light":
-                Look(ThemeEffects.Solid, "#F2F2F7", 96);
+            case "Graphite":
+                Look(ThemeEffects.Solid, "#1C1C1E");
                 break;
-            case "Midnight":
-                Look(ThemeEffects.Gradient, "#0B1026");
-                t.GradientTo = "#1B2A6B";
-                t.GradientAngle = 135;
+            case "Light":
+                Look(ThemeEffects.Solid, "#F5F5F7", accent: "#C25A34");
                 break;
             case "Glass":
-                Look(ThemeEffects.Glass, "#1C1C1E", 70);
+                Look(ThemeEffects.Glass, "#000000", 60);
                 break;
-            case "Acrylic":
-                Look(ThemeEffects.Acrylic, "#000000", 55);
+            case "Glass Light":
+                Look(ThemeEffects.Glass, "#FFFFFF", 72, accent: "#C25A34");
                 break;
-            case "Sunset":
-                Look(ThemeEffects.Gradient, "#FF5F6D");
-                t.GradientTo = "#FFC371";
-                t.GradientAngle = 90;
+            case "Midnight":
+                Look(ThemeEffects.Gradient, "#0A0F24");
+                t.GradientTo = "#1E2A5E";
+                t.GradientAngle = 120;
                 break;
             case "Aurora":
-                Look(ThemeEffects.Mesh, "#06121F");
-                t.MeshColors = ["#00C9A7", "#2C73D2", "#845EC2", "#00E5FF"];
+                Look(ThemeEffects.Mesh, "#070B14");
+                t.MeshColors = ["#1FA38A", "#2E5FAF", "#6A4FA0", "#1C8FB3"];
                 t.AnimateColors = true;
+                t.AnimationSeconds = 20;
                 break;
-            case "Mesh":
-                Look(ThemeEffects.Mesh, "#0E0E1A");
-                t.MeshColors = ["#FF6B9D", "#C44BFF", "#4B7BFF", "#2EE6D6"];
-                t.AnimateColors = true;
-                break;
-            case "Moss":
-                Look(ThemeEffects.Solid, "#1E2B1E");
-                t.Texture = true;
-                t.TextureStrength = 5;
-                t.Accent = "#8FD694";
-                t.Green = "#6FCF7F";
+            case "Sunset":
+                Look(ThemeEffects.Gradient, "#2A1533", accent: "#FF9F7A");
+                t.GradientTo = "#7A3B52";
+                t.GradientAngle = 135;
                 break;
             default:
                 return false;

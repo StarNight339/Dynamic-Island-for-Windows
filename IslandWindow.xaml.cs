@@ -24,8 +24,6 @@ public partial class IslandWindow : Window
 
     private double _expandedRadius = 36;
     private double _scale = 1;
-    private string _effect = ThemeEffects.Solid;
-    private Color _acrylicTint = Colors.Black;
 
     private readonly ActivityManager _activities;
     private readonly SettingsStore _settings;
@@ -231,7 +229,6 @@ public partial class IslandWindow : Window
         NativeMethods.MakeOverlay(_hwnd);
         HwndSource.FromHwnd(_hwnd)?.AddHook(WndProc);
         UpdateHotkey();
-        ApplyBackdrop();
         PositionWindow();
         UpdateVisibility(animate: false); // start hidden straight away if the user left it hidden
         _housekeeping.Start();
@@ -469,7 +466,8 @@ public partial class IslandWindow : Window
     /// </summary>
     private void DrawBridge(Point c1, double r1, Point c2, double r2)
     {
-        if (Metaball.Between(c1, r1, c2, r2) is not { } m)
+        // Snaps once the outlines are 5 px apart: joined only while splitting / merging, separate at rest (8 px).
+        if (Metaball.Between(c1, r1, c2, r2, reach: 1 + 5 / Math.Max(r2, 1)) is not { } m)
         {
             Bridge.Visibility = Visibility.Collapsed;
             return;
@@ -532,6 +530,8 @@ public partial class IslandWindow : Window
         HostSkew.AngleX = -ty * 0.8;
         SheenBrush.StartPoint = new Point(0.5 - 0.5 * tx, -0.25 * ty);
         SheenBrush.EndPoint = new Point(0.5 + 0.5 * tx, 1 - 0.25 * ty);
+        RimBrush.StartPoint = new Point(-0.2 * tx, -0.2 * ty); // the rim's light swings with the tilt
+        RimBrush.EndPoint = new Point(1 - 0.2 * tx, 1 - 0.2 * ty);
 
         HostScale.ScaleX = HostScale.ScaleY = _pop.Value;
         // Hiding: the content fades out first, before the capsule has shrunk much (and comes back last on show).
@@ -551,7 +551,6 @@ public partial class IslandWindow : Window
             Bridge.Opacity *= keep;
         }
         LayoutDot(height, pop);
-        if (_effect == ThemeEffects.Acrylic && !_hidden) ClipBackdrop();
     }
 
     // ---- Hide / show: shrink to a dot --------------------------------------------------------------------------
@@ -611,19 +610,21 @@ public partial class IslandWindow : Window
     }
 
     /// <summary>Theme: the capsule's background and effect overlays. Called by <see cref="ThemeManager"/>.</summary>
-    public void ApplyLook(Brush background, string effect, bool texture, double textureOpacity, Color acrylicTint)
+    /// <param name="darkText">The theme is light (dark text): the glass rim is toned down so it doesn't glare.</param>
+    public void ApplyLook(Brush background, string effect, bool texture, double textureOpacity, bool darkText)
     {
         Pill.Background = background;
         Bubble.Background = background;
         Bridge.Fill = background;
-        PillTexture.Visibility = texture ? Visibility.Visible : Visibility.Collapsed;
-        PillTexture.Opacity = textureOpacity;
-        if (texture) PillTexture.Background ??= CreateGrain();
-        PillSheen.Visibility = effect is ThemeEffects.Glass or ThemeEffects.Acrylic ? Visibility.Visible : Visibility.Collapsed;
+        // Glass is frosted: a fine grain over the tint gives it the look of etched glass (Windows can't blur
+        // what's behind an overlay like the island, see ThemeEffects.Glass), plus the rim and highlight.
+        var glass = effect == ThemeEffects.Glass;
+        PillTexture.Visibility = texture || glass ? Visibility.Visible : Visibility.Collapsed;
+        PillTexture.Opacity = texture ? textureOpacity : 0.4;
+        if (texture || glass) PillTexture.Background ??= CreateGrain();
+        PillSheen.Visibility = glass ? Visibility.Visible : Visibility.Collapsed;
+        PillSheen.Opacity = darkText ? 0.7 : 1;
 
-        _effect = effect;
-        _acrylicTint = acrylicTint;
-        ApplyBackdrop();
         // Size the overlays now; otherwise they'd wait for the next spring frame, which won't come while idle.
         OnFrame();
     }
@@ -639,62 +640,6 @@ public partial class IslandWindow : Window
         Height = BaseHeight * scale;
         PositionWindow();
         if (changed) Render();
-    }
-
-    /// <summary>Real blur behind the capsule (Acrylic), or none.</summary>
-    private void ApplyBackdrop()
-    {
-        if (_hwnd == IntPtr.Zero) return;
-        if (_effect == ThemeEffects.Acrylic && !_hidden)
-        {
-            NativeMethods.SetAcrylic(_hwnd, _acrylicTint.A, _acrylicTint.R, _acrylicTint.G, _acrylicTint.B);
-        }
-        else
-        {
-            NativeMethods.ClearAcrylic(_hwnd);
-            NativeMethods.ClearWindowRegion(_hwnd);
-        }
-    }
-
-    /// <summary>
-    /// Windows blurs the whole window rectangle, so cut the window to the capsule's (and bubble's) current shape in
-    /// device pixels. The island is centred horizontally, <see cref="IslandTop"/> below the top, all scaled by the
-    /// theme size.
-    /// </summary>
-    private void ClipBackdrop()
-    {
-        if (_hwnd == IntPtr.Zero || PresentationSource.FromVisual(this)?.CompositionTarget is not { } target) return;
-        var toDevice = target.TransformToDevice;
-        var sx = toDevice.M11 * _scale;
-        var sy = toDevice.M22 * _scale;
-
-        // Squash, split shift and parallax move the capsule; the hide dot scales everything about the capsule's
-        // centre (Pill.Width / Height already are the shrunk shape).
-        var s = TuckScale.ScaleX;
-        var centreX = BaseWidth / 2 + MainShift.X;
-        var centreY = IslandTop + TuckShift.Y + Pill.Height / 2;
-        var width = Pill.Width * PillSquash.ScaleX * s;
-        var height = Pill.Height * PillSquash.ScaleY * s;
-        var radius = Pill.CornerRadius.TopLeft * Math.Min(PillSquash.ScaleX, PillSquash.ScaleY) * s;
-        var left = centreX + PillParallax.X * s - width / 2;
-        var top = centreY + (PillParallax.Y - Pill.Height / 2) * s;
-        Span<(int, int, int, int, int)> rects = stackalloc (int, int, int, int, int)[2];
-        rects[0] = DeviceRect(left, top, width, height, radius);
-        var count = 1;
-
-        if (Bubble.Visibility == Visibility.Visible && Bubble.Opacity > 0.05)
-        {
-            var d = _bubbleSize * BubbleScale.ScaleX * s;
-            var bx = centreX + (BaseWidth / 2 + BubbleShift.X - centreX) * s;
-            var by = centreY + (IslandTop + TuckShift.Y + _bubbleSize / 2 - centreY) * s;
-            rects[1] = DeviceRect(bx - d / 2, by - d / 2, d, d, d / 2);
-            count = 2;
-        }
-        NativeMethods.SetRoundWindowRegion(_hwnd, rects[..count]);
-
-        (int, int, int, int, int) DeviceRect(double l, double t, double w, double h, double r) =>
-            ((int)Math.Floor(l * sx), (int)Math.Floor(t * sy),
-             (int)Math.Ceiling((l + w) * sx), (int)Math.Ceiling((t + h) * sy), (int)Math.Round(r * 2 * sx));
     }
 
     /// <summary>A tile of fine random grain for the "mossy" texture.</summary>
@@ -728,7 +673,8 @@ public partial class IslandWindow : Window
 
         _fullscreen = _settings.Get<GeneralSettings>().HideInFullscreen && NativeMethods.IsForegroundFullscreen(_hwnd);
         UpdateVisibility();
-        if (!_hidden) NativeMethods.BringToTop(_hwnd);
+        if (_hidden) return;
+        NativeMethods.BringToTop(_hwnd);
     }
 
     /// <summary>Hides or shows the island when the user's choice, the fullscreen state or the current activity changes.</summary>
@@ -740,20 +686,6 @@ public partial class IslandWindow : Window
         var changed = hide != _hidden;
         _hidden = hide;
 
-        // The blur is drawn by Windows, not WPF, so fading Root out wouldn't hide it.
-        if (_effect == ThemeEffects.Acrylic)
-        {
-            if (hide)
-            {
-                NativeMethods.ClearAcrylic(_hwnd);
-                NativeMethods.ClearWindowRegion(_hwnd);
-            }
-            else
-            {
-                ApplyBackdrop();
-                ClipBackdrop();
-            }
-        }
         // Opacity 0 keeps the window alive but makes every pixel click-through.
         if (animate && Motion.ShrinkToHide)
         {

@@ -10,7 +10,7 @@ public sealed class MediaSection(SettingsStore store) : SettingsSection<MediaSet
     public override IEnumerable<SettingItem> Build()
     {
         yield return Toggle("Now playing", "Spotify, browsers and other apps using Windows media controls",
-            m => m.Enabled, (m, v) => m.Enabled = v, quick: true);
+            m => m.Enabled, (m, v) => m.Enabled = v, primary: true);
         yield return Toggle("Lyrics", "Synced lyrics while a song plays, from lrclib.net (sends the title, artist and length)",
             m => m.Lyrics, (m, v) => m.Lyrics = v);
         yield return Number("Keep after pausing", "How long a paused track stays on the island",

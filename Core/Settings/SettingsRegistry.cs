@@ -22,12 +22,20 @@ public abstract class SettingsSection<T>(SettingsStore store) : ISettingsSection
     public abstract string Icon { get; }
     public abstract IEnumerable<SettingItem> Build();
 
+    /// <summary>Marks a fine-tuning row: shown only with "Show advanced" on.</summary>
+    protected static TItem Advanced<TItem>(TItem item) where TItem : SettingItem
+    {
+        item.IsAdvanced = true;
+        return item;
+    }
+
+    /// <param name="primary">The section's main on/off switch, shown in its group header.</param>
     protected ToggleItem Toggle(string label, string? description, Func<T, bool> get, Action<T, bool> set,
-        bool quick = false, string? icon = null) => new()
+        bool primary = false, string? icon = null) => new()
     {
         Label = label,
         Description = description,
-        Quick = quick,
+        IsPrimary = primary,
         Icon = icon ?? Icon,
         Get = () => get(Model),
         Set = v => { set(Model, v); store.Save<T>(); },

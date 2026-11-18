@@ -40,32 +40,72 @@ public sealed class ThemeTests
     [Theory]
     [InlineData("#000000", false)] // default island: white text
     [InlineData("#1C1C1E", false)]
-    [InlineData("#F2F2F7", true)]  // Light preset: dark text
-    public void Text_colour_follows_the_background(string background, bool light) =>
-        Assert.Equal(light, ThemeManager.IsLight([ThemeManager.ParseColor(background, Colors.Black)]));
+    [InlineData("#F5F5F7", true)]  // Light preset: dark text
+    [InlineData("#FFC371", true)]  // light orange: dark reads better
+    [InlineData("#2A1533", false)] // dusky purple: white
+    public void Text_colour_goes_with_the_better_contrast(string background, bool dark) =>
+        Assert.Equal(dark, ThemeManager.PrefersDarkText(ThemeManager.ParseColor(background, Colors.Black)));
 
     [Fact]
-    public void Sunset_gradient_gets_dark_text() =>
-        Assert.True(ThemeManager.IsLight([
-            ThemeManager.ParseColor("#FF5F6D", Colors.Black), ThemeManager.ParseColor("#FFC371", Colors.Black)]));
+    public void Contrast_ratio_matches_wcag()
+    {
+        Assert.Equal(21, ThemeManager.Contrast(Colors.Black, Colors.White), 1);
+        Assert.Equal(1, ThemeManager.Contrast(Colors.Red, Colors.Red), 3);
+    }
 
     [Theory]
-    [InlineData("Mesh")]
-    [InlineData("Aurora")]
-    public void Mesh_presets_on_dark_bases_keep_white_text(string preset)
+    [InlineData("#FF9F0A", "#F5F5F7")] // orange timer on the Light theme
+    [InlineData("#34C759", "#FFFFFF")] // green on white
+    [InlineData("#1B2A6B", "#0A0F24")] // dark blue accent on Midnight
+    public void Accents_are_nudged_to_three_to_one(string accent, string surface)
+    {
+        var a = ThemeManager.ParseColor(accent, Colors.Black);
+        var s = ThemeManager.ParseColor(surface, Colors.Black);
+        Assert.True(ThemeManager.Contrast(a, s) < 3); // unreadable as chosen
+        var fixedAccent = ThemeManager.EnsureContrast(a, s);
+        Assert.True(ThemeManager.Contrast(fixedAccent, s) >= 3);
+        Assert.NotEqual(Colors.Black, fixedAccent); // still a colour, not just black / white
+        Assert.NotEqual(Colors.White, fixedAccent);
+    }
+
+    [Fact]
+    public void Readable_accents_are_left_alone()
+    {
+        var accent = ThemeManager.ParseColor("#D97757", Colors.Black);
+        Assert.Equal(accent, ThemeManager.EnsureContrast(accent, Colors.Black));
+    }
+
+    [Theory]
+    [InlineData("Glass", false)]       // dark tint: white text
+    [InlineData("Glass Light", true)]  // light tint: dark text
+    [InlineData("Midnight", false)]
+    [InlineData("Aurora", false)]
+    [InlineData("Sunset", false)]
+    [InlineData("Light", true)]
+    public void Every_preset_has_readable_text(string preset, bool darkText)
     {
         var t = new ThemeSettings();
         Assert.True(ThemePresets.Apply(preset, t));
-        var blobs = t.MeshColors.Select(c => ThemeManager.ParseColor(c, Colors.Black)).ToList();
-        Assert.False(ThemeManager.IsLightMesh(ThemeManager.ParseColor(t.Background, Colors.Black), blobs));
+        var background = ThemeManager.ParseColor(t.Background, Colors.Black);
+        var surface = t.Effect switch
+        {
+            ThemeEffects.Glass => ThemeManager.GlassSurface(background, t.Opacity / 100.0),
+            ThemeEffects.Gradient => ThemeManager.Mix(background, ThemeManager.ParseColor(t.GradientTo, background), 0.5),
+            ThemeEffects.Mesh => ThemeManager.MeshSurface(background, t.MeshColors.Select(c => ThemeManager.ParseColor(c, Colors.Black)).ToList()),
+            _ => background,
+        };
+        Assert.Equal(darkText, ThemeManager.PrefersDarkText(surface));
+        var ink = darkText ? Color.FromRgb(0x1C, 0x1C, 0x1E) : Colors.White;
+        Assert.True(ThemeManager.Contrast(ink, surface) >= 4.5, $"{preset}: text contrast {ThemeManager.Contrast(ink, surface):F1}");
     }
 
-    [Fact]
-    public void Light_mesh_gets_dark_text()
-    {
-        var blobs = new[] { Colors.White, Colors.LightYellow, Colors.LightPink, Colors.LightCyan };
-        Assert.True(ThemeManager.IsLightMesh(Colors.White, blobs));
-    }
+    [Theory]
+    [InlineData("Acrylic", "Glass")] // older saved themes carry over
+    [InlineData("Glass", "Glass")]
+    [InlineData("Nope", "Solid")]
+    [InlineData(null, "Solid")]
+    public void Effects_are_normalized(string? saved, string expected) =>
+        Assert.Equal(expected, ThemeEffects.Normalize(saved));
 
     [Fact]
     public void Defaults_match_the_original_look()
@@ -81,17 +121,17 @@ public sealed class ThemeTests
     {
         var t = new ThemeSettings { Scale = 120, CornerRadius = 20, Font = "Bahnschrift" };
 
-        Assert.True(ThemePresets.Apply("Light", t));
+        Assert.True(ThemePresets.Apply("Glass", t));
 
-        Assert.Equal(("Light", ThemeEffects.Solid, "#F2F2F7", 96), (t.Preset, t.Effect, t.Background, t.Opacity));
+        Assert.Equal(("Glass", ThemeEffects.Glass, "#000000", 60), (t.Preset, t.Effect, t.Background, t.Opacity));
         Assert.Equal((120, 20, "Bahnschrift"), (t.Scale, t.CornerRadius, t.Font));
     }
 
     [Fact]
-    public void Mesh_preset_sets_four_animated_colours()
+    public void Aurora_sets_four_slow_animated_colours()
     {
         var t = new ThemeSettings();
-        ThemePresets.Apply("Mesh", t);
+        ThemePresets.Apply("Aurora", t);
         Assert.Equal(ThemeEffects.Mesh, t.Effect);
         Assert.Equal(4, t.MeshColors.Count);
         Assert.True(t.AnimateColors);
@@ -100,13 +140,14 @@ public sealed class ThemeTests
     [Fact]
     public void Switching_presets_clears_the_previous_extras()
     {
-        var t = new ThemeSettings();
-        ThemePresets.Apply("Moss", t);
-        Assert.True(t.Texture);
+        var t = new ThemeSettings { Texture = true, Orange = "#123456" };
+        ThemePresets.Apply("Light", t);
+        Assert.NotEqual(new ThemeSettings().Accent, t.Accent); // Light has its own, darker accent
 
         ThemePresets.Apply("Dark", t);
         Assert.False(t.Texture);
         Assert.Equal(new ThemeSettings().Accent, t.Accent);
+        Assert.Equal(new ThemeSettings().Orange, t.Orange);
     }
 
     [Fact]

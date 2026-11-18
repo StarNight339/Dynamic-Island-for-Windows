@@ -62,15 +62,27 @@
                         </TransformGroup>
                     </Border.RenderTransform>
                 </Border>
-                <!-- Theme overlays, sized with the capsule every frame: "mossy" grain and the glass sheen. -->
+                <!-- Theme overlays, sized with the capsule every frame: "mossy" grain and the glass layer. -->
                 <Border x:Name="PillTexture" HorizontalAlignment="Center" VerticalAlignment="Top" IsHitTestVisible="False"
                         Visibility="Collapsed" />
+                <!-- Glass (iOS style): a rim of light that's brightest at the top-left and bottom-right edges, a soft
+                     highlight across the top and a faint reflected glow at the bottom. Both follow the tilt. -->
                 <Border x:Name="PillSheen" HorizontalAlignment="Center" VerticalAlignment="Top" IsHitTestVisible="False"
-                        Visibility="Collapsed" BorderThickness="1" BorderBrush="#38FFFFFF">
+                        Visibility="Collapsed" BorderThickness="1">
+                    <Border.BorderBrush>
+                        <LinearGradientBrush x:Name="RimBrush" StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Color="#99FFFFFF" Offset="0" />
+                            <GradientStop Color="#1FFFFFFF" Offset="0.3" />
+                            <GradientStop Color="#0DFFFFFF" Offset="0.62" />
+                            <GradientStop Color="#59FFFFFF" Offset="1" />
+                        </LinearGradientBrush>
+                    </Border.BorderBrush>
                     <Border.Background>
                         <LinearGradientBrush x:Name="SheenBrush" StartPoint="0.5,0" EndPoint="0.5,1">
-                            <GradientStop Color="#2EFFFFFF" Offset="0" />
-                            <GradientStop Color="#00FFFFFF" Offset="0.55" />
+                            <GradientStop Color="#38FFFFFF" Offset="0" />
+                            <GradientStop Color="#0CFFFFFF" Offset="0.42" />
+                            <GradientStop Color="#00FFFFFF" Offset="0.62" />
+                            <GradientStop Color="#12FFFFFF" Offset="1" />
                         </LinearGradientBrush>
                     </Border.Background>
                 </Border>
