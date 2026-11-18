@@ -42,6 +42,7 @@ public partial class IslandWindow : Window
     private readonly Spring _pop;                      // content scale when it changes
     private readonly Spring _split;                    // 0 = bubble merged into the capsule, 1 = split off
     private readonly Spring _tiltX, _tiltY;            // pointer over the open island, -1..1
+    private readonly Spring _tuck;                     // 0 = shown, 1 = pulled up into the screen edge (hidden)
     private readonly SpringLoop _loop;
 
     private IslandView? _shown;
@@ -113,7 +114,8 @@ public partial class IslandWindow : Window
         _split = new Spring(0, tolerance: 0.002);
         _tiltX = new Spring(0, tolerance: 0.002);
         _tiltY = new Spring(0, tolerance: 0.002);
-        _loop = new SpringLoop(OnFrame, _width, _height, _radius, _pop, _split, _tiltX, _tiltY);
+        _tuck = new Spring(0, tolerance: 0.002);
+        _loop = new SpringLoop(OnFrame, _width, _height, _radius, _pop, _split, _tiltX, _tiltY, _tuck);
         ApplyMotionSettings();
 
         // The theme overlays follow the capsule's parallax.
@@ -167,6 +169,7 @@ public partial class IslandWindow : Window
         _split.Configure(stiffness * 0.8, ratio); // a touch slower, so the pull-apart reads as gooey
         _tiltX.Configure(140, 0.9); // smoothing the pointer, not bouncing
         _tiltY.Configure(140, 0.9);
+        _tuck.Configure(stiffness * 0.6, ratio); // slow enough to see the island get sucked into the edge
     }
 
     protected override void OnClosed(EventArgs e)
@@ -523,7 +526,65 @@ public partial class IslandWindow : Window
         if (Ghost.Visibility == Visibility.Visible) Ghost.Clip = CapsuleClip(Ghost.Width, width, height, radius);
 
         LayoutBubble(width);
+        LayoutTuck(width * sx, height * sy, radius);
         if (_effect == ThemeEffects.Acrylic && !_hidden) ClipBackdrop();
+    }
+
+    // ---- Hide / show into the screen edge ----------------------------------------------------------------------
+
+    /// <summary>
+    /// Hiding pulls the island up: it flattens against the top edge of the screen while a gooey neck joins the two,
+    /// until it's absorbed. Showing plays it backwards, and the island drips out and bounces.
+    /// </summary>
+    private void LayoutTuck(double width, double height, double radius)
+    {
+        var t = _tuck.Value; // can dip below 0 when it bounces back out
+        // Fully absorbed: make every pixel click-through until it's shown again.
+        if (_hidden && _tuck.Target >= 1 && _tuck.IsSettled) Root.Opacity = 0;
+        if (Math.Abs(t) < 0.0005)
+        {
+            TuckScale.ScaleX = TuckScale.ScaleY = 1;
+            TuckShift.Y = 0;
+            EdgeNeck.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        // Liquid against a wall: flatter and a little wider the further in it is.
+        var squash = Math.Clamp(t, -0.15, 1);
+        TuckScale.ScaleY = 1 - 0.4 * squash;
+        TuckScale.ScaleX = 1 + 0.12 * squash;
+        var h = height * TuckScale.ScaleY;
+        // At t = 1 the capsule's bottom sits exactly on the edge, so it's gone (the window ends there).
+        TuckShift.Y = -(IslandTop + h) * t;
+
+        var gap = IslandTop + TuckShift.Y; // screen edge (y = 0) to the capsule's top
+        if (t <= 0.01 || IslandTop + TuckShift.Y + h <= 0.5)
+        {
+            EdgeNeck.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        // The neck starts as a thin strand reaching for the edge and widens into the capsule's flat top.
+        var w = width * TuckScale.ScaleX;
+        var flatHalf = Math.Max(2, w / 2 - radius * TuckScale.ScaleX);
+        var grow = Math.Clamp(t * 2.5, 0, 1);
+        var half = flatHalf * grow;
+        var spread = 18 * Math.Clamp(t * 2, 0, 1); // fillets flaring out where it meets the edge
+        var bottom = Math.Max(gap, 0) + Math.Min(h, radius) * 0.6; // overlap into the capsule hides the seam
+        var cx = MainShift.X * TuckScale.ScaleX; // the capsule, not the bubble pair, is what gets pulled in
+
+        var geometry = new StreamGeometry();
+        using (var g = geometry.Open())
+        {
+            g.BeginFigure(new Point(cx - half - spread, 0), true, true);
+            g.QuadraticBezierTo(new Point(cx - half, 0), new Point(cx - half, bottom), true, true);
+            g.LineTo(new Point(cx + half, bottom), true, true);
+            g.QuadraticBezierTo(new Point(cx + half, 0), new Point(cx + half + spread, 0), true, true);
+        }
+        geometry.Freeze();
+        EdgeNeck.Data = geometry;
+        EdgeNeck.Visibility = Visibility.Visible;
+        EdgeNeck.Opacity = Math.Clamp(t * 6, 0, 1);
     }
 
     private (double X, double Y) Squash(double width, double height)
@@ -545,6 +606,7 @@ public partial class IslandWindow : Window
         Pill.Background = background;
         Bubble.Background = background;
         Bridge.Fill = background;
+        EdgeNeck.Fill = background;
         PillTexture.Visibility = texture ? Visibility.Visible : Visibility.Collapsed;
         PillTexture.Opacity = textureOpacity;
         if (texture) PillTexture.Background ??= CreateGrain();
@@ -597,19 +659,23 @@ public partial class IslandWindow : Window
         var sx = toDevice.M11 * _scale;
         var sy = toDevice.M22 * _scale;
 
-        var width = Pill.Width * MainScale.ScaleX;
-        var height = Pill.Height * MainScale.ScaleY;
-        var radius = Pill.CornerRadius.TopLeft * Math.Min(MainScale.ScaleX, MainScale.ScaleY);
-        var left = BaseWidth / 2 + MainShift.X + PillParallax.X - width / 2;
-        var top = IslandTop + PillParallax.Y;
+        // Squash, split shift, parallax and the hide-into-the-edge tuck all move the capsule.
+        var tx = TuckScale.ScaleX;
+        var ty = TuckScale.ScaleY;
+        var width = Pill.Width * MainScale.ScaleX * tx;
+        var height = Pill.Height * MainScale.ScaleY * ty;
+        var radius = Pill.CornerRadius.TopLeft * Math.Min(MainScale.ScaleX * tx, MainScale.ScaleY * ty);
+        var left = BaseWidth / 2 + (MainShift.X + PillParallax.X) * tx - width / 2;
+        var top = IslandTop + TuckShift.Y + PillParallax.Y * ty;
         Span<(int, int, int, int, int)> rects = stackalloc (int, int, int, int, int)[2];
         rects[0] = DeviceRect(left, top, width, height, radius);
         var count = 1;
 
         if (Bubble.Visibility == Visibility.Visible)
         {
-            var d = _bubbleSize * BubbleScale.ScaleX;
-            rects[1] = DeviceRect(BaseWidth / 2 + BubbleShift.X - d / 2, IslandTop + (_bubbleSize - d) / 2, d, d, d / 2);
+            var d = _bubbleSize * BubbleScale.ScaleX * ty;
+            rects[1] = DeviceRect(BaseWidth / 2 + BubbleShift.X * tx - d / 2,
+                IslandTop + TuckShift.Y + (_bubbleSize * ty - d) / 2, d, d, d / 2);
             count = 2;
         }
         NativeMethods.SetRoundWindowRegion(_hwnd, rects[..count]);
@@ -677,12 +743,26 @@ public partial class IslandWindow : Window
             }
         }
         // Opacity 0 keeps the window alive but makes every pixel click-through.
-        if (animate)
-            Root.BeginAnimation(OpacityProperty, new DoubleAnimation(hide ? 0 : 1, TimeSpan.FromMilliseconds(200)));
+        if (animate && Motion.EdgeHide)
+        {
+            // Pulled up into the screen edge (LayoutTuck sets opacity 0 once it's absorbed), or dripping back out.
+            Root.BeginAnimation(OpacityProperty, null);
+            Root.Opacity = 1;
+            _tuck.Target = hide ? 1 : 0;
+            _loop.Kick();
+        }
         else
         {
-            Root.BeginAnimation(OpacityProperty, null);
-            Root.Opacity = hide ? 0 : 1;
+            // Starting hidden: sit inside the edge, so the first show drips out of it.
+            _tuck.Snap(!animate && hide && Motion.EdgeHide ? 1 : 0);
+            OnFrame();
+            if (animate)
+                Root.BeginAnimation(OpacityProperty, new DoubleAnimation(hide ? 0 : 1, TimeSpan.FromMilliseconds(200)));
+            else
+            {
+                Root.BeginAnimation(OpacityProperty, null);
+                Root.Opacity = hide ? 0 : 1;
+            }
         }
 
         if (hide)

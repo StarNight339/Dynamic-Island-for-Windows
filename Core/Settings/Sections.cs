@@ -94,6 +94,9 @@ public sealed class MotionSettings : ISettingsModel
     /// <summary>The open island tilts toward the pointer, content moving more than the capsule.</summary>
     public bool ParallaxTilt { get; set; } = true;
 
+    /// <summary>Hiding pulls the island up into the top edge of the screen (instead of fading it out).</summary>
+    public bool EdgeHide { get; set; } = true;
+
     /// <summary>0 = no overshoot, 50 = the original feel, 100 = very springy.</summary>
     public int Bounciness { get; set; } = 50;
 

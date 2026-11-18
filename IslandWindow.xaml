@@ -9,11 +9,23 @@
         TextElement.FontFamily="{DynamicResource UiFont}" TextElement.Foreground="{DynamicResource TextPrimary}">
     <!-- Fully transparent pixels of a layered window are click-through, so only the black island catches the mouse. -->
     <Grid x:Name="Root">
+        <!-- Hide / show: the gooey neck that pulls the island up into the top edge of the screen (and lets it drip
+             back out). Window coordinates with the centre line at x = 0 (see LayoutTuck). -->
+        <Canvas HorizontalAlignment="Center" VerticalAlignment="Top" Width="0" Height="0">
+            <Path x:Name="EdgeNeck" Fill="Black" Visibility="Collapsed" IsHitTestVisible="False" />
+        </Canvas>
         <Grid x:Name="Island" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,6,0,0"
+              RenderTransformOrigin="0.5,0"
               MouseEnter="Island_MouseEnter" MouseLeave="Island_MouseLeave" MouseMove="Island_MouseMove"
               MouseRightButtonUp="Island_MouseRightButtonUp"
               AllowDrop="True" DragEnter="Island_DragEnter" DragOver="Island_DragOver"
               DragLeave="Island_DragLeave" Drop="Island_Drop">
+            <Grid.RenderTransform>
+                <TransformGroup>
+                    <ScaleTransform x:Name="TuckScale" />
+                    <TranslateTransform x:Name="TuckShift" />
+                </TransformGroup>
+            </Grid.RenderTransform>
             <!-- Split & merge: the gooey neck between the capsule and the bubble while they pull apart / meet.
                  Positioned in Island coordinates with the centre line at x = 0 (see UpdateBubble). -->
             <Canvas HorizontalAlignment="Center" VerticalAlignment="Top" Width="0" Height="0">
