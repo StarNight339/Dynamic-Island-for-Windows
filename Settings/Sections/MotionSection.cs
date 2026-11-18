@@ -10,12 +10,12 @@ public sealed class MotionSection(SettingsStore store) : SettingsSection<MotionS
 
     public override IEnumerable<SettingItem> Build()
     {
-        yield return Number("Mass", "How heavy the island feels: more momentum, so it swings further and settles slower",
-            m => m.Mass, (m, v) => m.Mass = v, 50, 300, 10, "%");
-        yield return Number("Stiffness", "How hard the spring pulls it to its new shape (higher is snappier)",
-            m => m.Stiffness, (m, v) => m.Stiffness = v, 100, 600, 20);
-        yield return Number("Damping", "Friction that calms the bounce (lower is bouncier)",
-            m => m.Damping, (m, v) => m.Damping = v, 5, 60, 1);
+        yield return Advanced(Number("Mass", "How heavy the island feels: more momentum, so it swings further and settles slower",
+            m => m.Mass, (m, v) => m.Mass = v, 50, 300, 10, "%"));
+        yield return Advanced(Number("Stiffness", "How hard the spring pulls it to its new shape (higher is snappier)",
+            m => m.Stiffness, (m, v) => m.Stiffness = v, 100, 600, 20));
+        yield return Advanced(Number("Damping", "Friction that calms the bounce (lower is bouncier)",
+            m => m.Damping, (m, v) => m.Damping = v, 5, 60, 1));
         yield return Toggle("Squash & stretch", "The island stretches the way it's growing, like jelly",
             m => m.SquashStretch, (m, v) => m.SquashStretch = v);
         yield return Toggle("Morphing", "Old content blurs and melts into the new one when the activity changes",

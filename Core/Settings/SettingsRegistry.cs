@@ -88,8 +88,15 @@ public abstract class SettingsSection<T>(SettingsStore store) : ISettingsSection
     };
 }
 
+/// <summary>
+/// A sidebar page grouping related sections (e.g. Appearance = Theme + Motion). A page with one section shows its
+/// rows directly; with several, each section is a group under its own header.
+/// </summary>
+/// <param name="Collapsible">Groups start folded to their header (and main switch), like the Activities page.</param>
+public sealed record SettingsPage(string Title, string Icon, IReadOnlyList<ISettingsSection> Sections, bool Collapsible = false);
+
 /// <summary>All settings pages, in sidebar order.</summary>
-public sealed class SettingsRegistry(IReadOnlyList<ISettingsSection> sections)
+public sealed class SettingsRegistry(IReadOnlyList<SettingsPage> pages)
 {
-    public IReadOnlyList<ISettingsSection> Sections => sections;
+    public IReadOnlyList<SettingsPage> Pages => pages;
 }

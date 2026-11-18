@@ -13,7 +13,7 @@ public sealed class MediaSection(SettingsStore store) : SettingsSection<MediaSet
             m => m.Enabled, (m, v) => m.Enabled = v, primary: true);
         yield return Toggle("Lyrics", "Synced lyrics while a song plays, from lrclib.net (sends the title, artist and length)",
             m => m.Lyrics, (m, v) => m.Lyrics = v);
-        yield return Number("Keep after pausing", "How long a paused track stays on the island",
-            m => m.PausedLingerSeconds, (m, v) => m.PausedLingerSeconds = v, 0, 600, 15, "s");
+        yield return Advanced(Number("Keep after pausing", "How long a paused track stays on the island",
+            m => m.PausedLingerSeconds, (m, v) => m.PausedLingerSeconds = v, 0, 600, 15, "s"));
     }
 }

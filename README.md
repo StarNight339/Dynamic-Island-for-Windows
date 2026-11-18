@@ -4,7 +4,7 @@
 
 | สิ่งที่แสดง | ที่มา |
 |---|---|
-| เพลงที่กำลังเล่น (ปก, ชื่อเพลง, ปุ่ม ⏮ ⏯ ⏭) | Windows media session: Spotify, YouTube ในเบราว์เซอร์ ฯลฯ |
+| เพลงที่กำลังเล่น (ปก, ชื่อเพลง, ปุ่ม ⏮ ⏯ ⏭, เนื้อเพลงตามจังหวะ) | Windows media session: Spotify, YouTube ในเบราว์เซอร์ ฯลฯ เนื้อเพลงจาก lrclib.net |
 | ระดับเสียง / ปิดเสียง | อุปกรณ์เสียงหลัก |
 | เสียบสายชาร์จ, แบตต่ำ | Windows power API (เฉพาะโน้ตบุ๊ก) |
 | นาฬิกา + ตั้งเวลาด่วน | เอาเมาส์ชี้ island ตอนว่าง หรือคลิกขวา |
@@ -16,10 +16,10 @@
 progress bar มีให้ในหลายที่: การอัปเดตแอป (MB / %), timer นับถอยหลัง, Claude ตอนกำลังทำงาน (แถบวิ่ง),
 แจ้งเตือน (แถบเล็กๆ ด้านล่างบอกว่าเหลือเวลาอีกเท่าไหร่ก่อนหายไป), ดาวน์โหลด และ `POST /notify` ที่ส่ง `progress`
 
-เอาเมาส์ชี้ = ขยาย, คลิกขวา = Quick Panel (ตั้งเวลา, เปิด/ปิดแต่ละระบบ, ⚙ Settings, ออก), คลิกไอคอนใน tray = เปิดหน้าต่าง Settings
+เอาเมาส์ชี้ = ขยาย, คลิกขวา = แถบไอคอน (⏱ ตั้งเวลา, ซ่อน, file shelf, ⚙ Settings, ออก), คลิกไอคอนใน tray = เปิดหน้าต่าง Settings
 island จะซ่อนตัวเองเมื่อมีแอปเต็มจอ (เกม, วิดีโอ)
 
-ซ่อน/แสดง island ได้เอง: คลิกขวาที่ tray → "Hide island" / "Show island", ปุ่มซ่อนใน Quick Panel, คีย์ลัด **Ctrl+Alt+H**
+ซ่อน/แสดง island ได้เอง: คลิกขวาที่ tray → "Hide island" / "Show island", ปุ่มซ่อนในแถบคลิกขวา, คีย์ลัด **Ctrl+Alt+H**
 (ปิดได้ใน Settings → General) หรือ `POST /visibility` สถานะซ่อนจะจำไว้แม้ปิดเปิดแอปใหม่
 ตอนซ่อนอยู่ (ทั้งซ่อนเองและซ่อนเพราะเต็มจอ) แจ้งเตือนสำคัญจะยังโผล่ขึ้นมา แล้วซ่อนกลับเมื่อหมดเวลา ได้แก่
 Claude ต้องการให้ตอบ (Notification / PermissionRequest) และ `POST /notify` ที่ส่ง `"priority":"high"` (หรือ `urgent` / `critical` / ตัวเลข ≥ 2) หรือ `"important":true`
@@ -150,7 +150,7 @@ python -m unittest discover -s tests -v
 | เปิดไฟล์ / เปิดโฟลเดอร์ | ดับเบิลคลิกที่ไฟล์ / ปุ่ม 📂 |
 | ลบออกจาก shelf / ล้างทั้งหมด | ปุ่ม ✕ / **Clear** (ไฟล์จริงไม่ถูกลบ) |
 
-เปิด shelf ได้จากปุ่มโฟลเดอร์ใน Quick Panel (คลิกขวา) หรือชี้ที่ pill "N files" ไฟล์ที่ถูกย้าย/ลบไปแล้วจะหายจาก shelf เอง
+เปิด shelf ได้จากปุ่มโฟลเดอร์ในแถบคลิกขวา หรือชี้ที่ pill "N files" ไฟล์ที่ถูกย้าย/ลบไปแล้วจะหายจาก shelf เอง
 ตั้งค่าได้ใน Settings → File shelf
 
 ## Downloads
@@ -179,22 +179,22 @@ python -m unittest discover -s tests -v
 
 ## Theme
 
-ปรับหน้าตา island ได้ที่ Settings → Theme เปลี่ยนแล้วเห็นผลบน island ทันที (หน้าต่าง Settings ยังเป็นสีเดิม)
+ปรับหน้าตา island ได้ที่ Settings → Appearance เปลี่ยนแล้วเห็นผลบน island ทันที (หน้าต่าง Settings ยังเป็นสีเดิม)
 
 | Preset | หน้าตา |
 |---|---|
 | Dark | ดำทึบแบบเดิม (ค่าเริ่มต้น) |
+| Graphite | เทาเข้มแบบ iOS |
 | Light | พื้นสว่าง ตัวหนังสือเข้ม |
+| Glass | กระจกฝ้าโปร่งแสงแบบ iOS มีขอบแสงและไฮไลต์ด้านบน |
+| Glass Light | กระจกฝ้าสีขาว ตัวหนังสือเข้ม |
 | Midnight | ไล่สีน้ำเงินเข้ม |
-| Glass | กึ่งโปร่งใส มีขอบและแสงสะท้อนแบบกระจก |
-| Acrylic | เบลอฉากหลังจริงแบบ Windows 11 (experimental) |
-| Sunset | ไล่สีชมพูไปส้ม |
-| Aurora / Mesh | mesh gradient หลายสีที่ค่อยๆ ไหลไปเรื่อยๆ |
-| Moss | เขียวเข้ม มีลายเกรนแบบผิวด้าน |
+| Aurora | mesh gradient สีหม่นที่ค่อยๆ ไหลไปเรื่อยๆ |
+| Sunset | ไล่สีม่วงอมชมพูตอนพลบค่ำ |
 
 ปรับเองได้ (ถ้าแก้อะไรเอง preset จะกลายเป็น Custom):
-- **Effect:** Solid, Gradient (ไล่ 2 สีและเลือกมุมได้), Mesh (ไล่ 4 สีที่เลือกเอง), Glass, Acrylic
-- **สีพื้นและความโปร่งใส:** 40–100%
+- **Effect:** Solid, Gradient (ไล่ 2 สีและเลือกมุมได้), Mesh (ไล่ 4 สีที่เลือกเอง), Glass
+- **สีพื้นและความโปร่งใส:** 30–100%
 - **สีเคลื่อนไหว:** Gradient จะหมุน ส่วน Mesh จะลอยไปมาโดยไม่วนซ้ำ ปรับความเร็วได้
 - **Mossy texture:** ลายเกรนบนพื้น ปรับความเข้มได้
 - **สี accent:** สีหลัก, เขียว, ส้ม, แดง หรือใช้สี accent ของ Windows
@@ -202,10 +202,13 @@ python -m unittest discover -s tests -v
 - **ความมนของมุมตอนขยาย**
 - **ฟอนต์:** เลือกจากรายการ หรือพิมพ์ชื่อฟอนต์ที่มีในเครื่อง
 
-สีตัวหนังสือเลือกเองอัตโนมัติ พื้นสว่างจะได้ตัวหนังสือเข้ม พื้นมืดจะได้ตัวหนังสือขาว
+ตัวเลือกละเอียด (สี gradient / mesh, ลายเกรน, สีเขียว / ส้ม / แดง) อยู่ใต้ **Show advanced** ที่มุมล่างซ้ายของ Settings
 
-**Acrylic** ใช้ API ของ Windows ที่เบลอได้ทั้งหน้าต่างเป็นสี่เหลี่ยม แอปเลยต้องตัดรูปทรงหน้าต่างตาม island ทุกเฟรม
-ขอบอาจกระพริบตอนขยาย/หด และกินเครื่องมากกว่าแบบอื่น ถ้าไม่ชอบให้ใช้ Glass แทน
+สีตัวหนังสือเลือกจาก contrast ratio กับพื้นจริง (ตัวหนังสือเข้มหรือขาว แล้วแต่อันไหนอ่านง่ายกว่า)
+และสี accent บน island จะถูกปรับให้อ่านออกอย่างน้อย 3:1 เสมอ โดยยังคงโทนสีเดิมไว้
+
+**Glass** ไม่ใช่การเบลอฉากหลังจริง: บน Windows 11 25H2 API เบลอทั้งสองแบบของ Windows วาดเป็นกล่องสีทึบ
+ทับทั้งหน้าต่าง overlay อย่าง island (ตัวเดิมที่ชื่อ Acrylic เลยมีกล่องดำ) ตอนนี้จึงเป็นกระจกฝ้าโปร่งแสงแทน
 
 ## Settings
 
@@ -217,11 +220,13 @@ python -m unittest discover -s tests -v
 1. เพิ่ม model ใน `Core/Settings/Sections.cs` (`static string SectionId` + property พร้อมค่า default)
 2. สร้าง `Settings/Sections/XxxSection.cs` สืบจาก `SettingsSection<XxxSettings>` แล้ว `yield return` รายการ
    `Toggle(...)`, `Number(...)`, `NumberList(...)` หรือ `InfoItem` / `ActionItem` / `CustomItem`
-   (ใส่ `quick: true` ใน toggle เพื่อให้ขึ้นใน Quick Panel ด้วย)
-3. ลงทะเบียนใน `SettingsRegistry` ที่ `App.OnStartup`
+   (ใส่ `primary: true` ใน toggle หลักของระบบเพื่อให้ไปอยู่ที่หัวกลุ่ม และห่อรายการที่เป็นการปรับละเอียดด้วย
+   `Advanced(...)` เพื่อให้แสดงเฉพาะตอนเปิด Show advanced)
+3. ใส่ section ลงในหน้าที่เหมาะสมใน `SettingsRegistry` ที่ `App.OnStartup`
+   (General, Appearance, Activities หรือ About ระบบที่แสดงบน island ให้อยู่ใน Activities)
 4. ใน provider อ่านค่าด้วย `settings.Get<XxxSettings>()` และฟัง `settings.Changed` ถ้าต้องตอบสนองทันที
 
-ไม่ต้องเขียน XAML เพิ่ม หน้าต่าง Settings และ Quick Panel สร้าง UI จากรายการเหล่านี้ให้เอง
+ไม่ต้องเขียน XAML เพิ่ม หน้าต่าง Settings สร้าง UI จากรายการเหล่านี้ให้เอง
 
 ## ข้อจำกัด
 

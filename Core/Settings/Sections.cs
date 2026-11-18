@@ -12,6 +12,9 @@ public sealed class GeneralSettings : ISettingsModel
 
     /// <summary>Ctrl+Alt+H hides / shows the island from any app.</summary>
     public bool HideHotkey { get; set; } = true;
+
+    /// <summary>Settings shows the fine-tuning rows (springs, ports, folders...) too.</summary>
+    public bool ShowAdvanced { get; set; }
 }
 
 public sealed class TimerSettings : ISettingsModel

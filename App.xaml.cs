@@ -55,20 +55,21 @@ public partial class App : Application
         var shelf = new FileShelfProvider(activities, window, settings);
         var downloads = _downloads = new DownloadProvider(activities, Dispatcher, settings, shelf.Shelf);
 
-        // Sidebar order. A new system adds its section here (see README "Adding a settings page").
+        // Sidebar pages. A new system adds its section to one of them (see README "Adding a settings page");
+        // things that show on the island belong under Activities.
         _registry = new SettingsRegistry([
-            new GeneralSection(settings),
-            new ThemeSection(settings),
-            new MotionSection(settings),
-            new TimerSection(settings),
-            new BatterySection(settings),
-            new MediaSection(settings),
-            new VolumeSection(settings),
-            new ClaudeSection(settings),
-            new FileShelfSection(settings, shelf.Shelf),
-            new DownloadSection(settings, downloads.Folder),
-            new ApiSection(settings, notifier),
-            new AboutSection(settings, updater),
+            new SettingsPage("General", "", [new GeneralSection(settings), new ApiSection(settings, notifier)]),
+            new SettingsPage("Appearance", "", [new ThemeSection(settings), new MotionSection(settings)]),
+            new SettingsPage("Activities", "", [
+                new MediaSection(settings),
+                new TimerSection(settings),
+                new ClaudeSection(settings),
+                new FileShelfSection(settings, shelf.Shelf),
+                new DownloadSection(settings, downloads.Folder),
+                new BatterySection(settings),
+                new VolumeSection(settings),
+            ], Collapsible: true),
+            new SettingsPage("About", "", [new AboutSection(settings, updater)]),
         ]);
 
         SetUpQuickPanel(window, activities, timer, shelf);

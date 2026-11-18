@@ -24,10 +24,10 @@ public sealed class AboutSection(SettingsStore store, Updater updater) : Setting
             ButtonText = "Check",
             Run = () => _ = updater.CheckAsync(manual: true),
         };
-        yield return new InfoItem { Label = "Settings file", Get = () => Store.FilePath };
+        yield return new InfoItem { Label = "Settings file", IsAdvanced = true, Get = () => Store.FilePath };
         yield return new ActionItem
         {
-            Label = "Settings folder",
+            Label = "Settings folder", IsAdvanced = true,
             ButtonText = "Open",
             Run = () =>
             {
@@ -38,7 +38,7 @@ public sealed class AboutSection(SettingsStore store, Updater updater) : Setting
         };
         yield return new ActionItem
         {
-            Label = "Error log",
+            Label = "Error log", IsAdvanced = true,
             Description = "Errors the app recovered from (or crashed on). Attach it when reporting a bug",
             ButtonText = "Open",
             Run = () =>

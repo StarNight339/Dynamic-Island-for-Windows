@@ -13,7 +13,7 @@ public sealed class BatterySection(SettingsStore store) : SettingsSection<Batter
             m => m.Enabled, (m, v) => m.Enabled = v, primary: true);
         yield return Toggle("Charger flash", "Show the level when you plug in or unplug",
             m => m.ShowChargingFlash, (m, v) => m.ShowChargingFlash = v);
-        yield return NumberList("Low battery warnings", "Warn once as the charge drops below each level",
-            m => m.LowThresholds, 1, 99, v => $"{v}%");
+        yield return Advanced(NumberList("Low battery warnings", "Warn once as the charge drops below each level",
+            m => m.LowThresholds, 1, 99, v => $"{v}%"));
     }
 }
