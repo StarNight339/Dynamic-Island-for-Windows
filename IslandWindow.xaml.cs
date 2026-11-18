@@ -262,6 +262,9 @@ public partial class IslandWindow : Window
         {
             if (motion.Morphing && _shown is not null) ghost = Snapshot();
             HostInner.Content = view;
+            // Reshape when the shown view's size changes on its own (e.g. lyrics arrive for the song).
+            if (_shown is not null) _shown.LayoutChanged -= Render;
+            view.LayoutChanged += Render;
             _shown = view;
         }
         view.SetExpanded(expanded);

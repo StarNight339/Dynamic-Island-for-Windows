@@ -34,6 +34,9 @@ public sealed class MediaSettings : ISettingsModel
     public static string SectionId => "media";
     public bool Enabled { get; set; } = true;
     public int PausedLingerSeconds { get; set; } = 90;
+
+    /// <summary>Time-synced lyrics from lrclib.net (sends the song title, artist and length).</summary>
+    public bool Lyrics { get; set; } = true;
 }
 
 public sealed class VolumeSettings : ISettingsModel

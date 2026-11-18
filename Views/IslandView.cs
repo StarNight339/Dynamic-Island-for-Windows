@@ -101,6 +101,11 @@ public abstract class IslandView : UserControl
 
     protected void OnBubbleChanged() => BubbleChanged?.Invoke();
 
+    /// <summary>Raised when <see cref="CompactSize"/> or <see cref="ExpandedSize"/> changed, so the island reshapes.</summary>
+    public event Action? LayoutChanged;
+
+    protected void OnLayoutChanged() => LayoutChanged?.Invoke();
+
     protected static string FormatTime(TimeSpan t) =>
         t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"m\:ss");
 

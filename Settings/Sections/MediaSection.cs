@@ -11,6 +11,8 @@ public sealed class MediaSection(SettingsStore store) : SettingsSection<MediaSet
     {
         yield return Toggle("Now playing", "Spotify, browsers and other apps using Windows media controls",
             m => m.Enabled, (m, v) => m.Enabled = v, quick: true);
+        yield return Toggle("Lyrics", "Synced lyrics while a song plays, from lrclib.net (sends the title, artist and length)",
+            m => m.Lyrics, (m, v) => m.Lyrics = v);
         yield return Number("Keep after pausing", "How long a paused track stays on the island",
             m => m.PausedLingerSeconds, (m, v) => m.PausedLingerSeconds = v, 0, 600, 15, "s");
     }
