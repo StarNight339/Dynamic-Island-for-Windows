@@ -32,6 +32,9 @@ public sealed class MediaProvider
     private bool _lastPlaying;
     private string? _artKey;
     private ImageSource? _art;
+    private readonly LyricsClient _lyricsClient;
+    private string? _lyricsKey;
+    private CancellationTokenSource? _lyricsCts;
 
     private readonly TypedEventHandler<GsmtcSession, MediaPropertiesChangedEventArgs> _onProps;
     private readonly TypedEventHandler<GsmtcSession, PlaybackInfoChangedEventArgs> _onPlayback;
@@ -43,6 +46,7 @@ public sealed class MediaProvider
         _dispatcher = dispatcher;
         _settings = settings;
         _activity = new Activity { Id = Id, View = _view, Priority = Priority.Media };
+        _lyricsClient = new LyricsClient(Path.Combine(Path.GetDirectoryName(settings.FilePath)!, "lyrics"));
 
         _onProps = (_, _) => QueueRefresh();
         _onPlayback = (_, _) => QueueRefresh();
@@ -55,6 +59,7 @@ public sealed class MediaProvider
         settings.Changed += id =>
         {
             if (id != MediaSettings.SectionId) return;
+            _lyricsKey = null; // look again: lyrics may have been switched on or off
             if (settings.Get<MediaSettings>().Enabled) _ = RefreshAsync();
             else Hide();
         };
@@ -131,6 +136,7 @@ public sealed class MediaProvider
                 _view.UpdateTimeline(timeline.Position - timeline.StartTime,
                     timeline.EndTime - timeline.StartTime, timeline.LastUpdatedTime.UtcDateTime);
             }
+            UpdateLyrics(props.Title, props.Artist, timeline is null ? TimeSpan.Zero : timeline.EndTime - timeline.StartTime);
 
             var shown = _activities.Contains(Id);
             if (playing && (!shown || !_lastPlaying))
@@ -149,6 +155,34 @@ public sealed class MediaProvider
         {
             // Session went away mid-query; the next CurrentSessionChanged will sort it out.
         }
+    }
+
+    /// <summary>Looks up the song's lyrics once per track (in the background) and hands them to the view.</summary>
+    private void UpdateLyrics(string title, string artist, TimeSpan duration)
+    {
+        var wanted = _settings.Get<MediaSettings>().Lyrics;
+        var key = wanted ? $"{title}\n{artist}" : "";
+        if (key == _lyricsKey) return;
+        _lyricsKey = key;
+
+        _lyricsCts?.Cancel();
+        _lyricsCts = null;
+        _view.SetLyrics(null);
+        if (!wanted || string.IsNullOrWhiteSpace(title)) return;
+
+        var cts = _lyricsCts = new CancellationTokenSource();
+        _ = FetchLyricsAsync(title, artist, duration, key, cts.Token);
+    }
+
+    private async Task FetchLyricsAsync(string title, string artist, TimeSpan duration, string key, CancellationToken ct)
+    {
+        try
+        {
+            var lyrics = await _lyricsClient.GetAsync(title, artist, duration, ct);
+            if (ct.IsCancellationRequested || key != _lyricsKey) return; // the track changed meanwhile
+            _view.SetLyrics(lyrics);
+        }
+        catch (OperationCanceledException) { }
     }
 
     private static async Task<ImageSource?> LoadArtAsync(IRandomAccessStreamReference? thumbnail)

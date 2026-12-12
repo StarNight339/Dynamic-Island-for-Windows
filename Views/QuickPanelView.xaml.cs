@@ -1,15 +1,19 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
-using DynamicIsland.Core.Settings;
 
 namespace DynamicIsland.Views;
 
+/// <summary>
+/// The right-click panel: a slim strip of round icon buttons (timer, hide, file shelf, settings, exit). The timer
+/// button folds out the timer presets underneath; feature switches live in Settings.
+/// </summary>
 public partial class QuickPanelView : IslandView
 {
-    private const double TileHeight = 46;
+    private const double ButtonSize = 40;
+    private const double ButtonGap = 8;
+    private const double SidePadding = 12;
 
-    private int _toggleRows;
+    private bool _timersOpen;
 
     public event Action<int>? TimerRequested;
     public event Action? CancelTimerRequested;
@@ -19,64 +23,57 @@ public partial class QuickPanelView : IslandView
     public event Action? HideRequested;
 
     public override Size CompactSize => new(124, 32);
-    public override Size ExpandedSize => new(420, 60 + (_toggleRows > 0 ? 8 + _toggleRows * (TileHeight + 6) : 0));
+
+    public override Size ExpandedSize
+    {
+        get
+        {
+            var buttons = ShelfSlot.Visibility == Visibility.Visible ? 5 : 4;
+            var strip = buttons * ButtonSize + (buttons - 1) * ButtonGap + 2 * SidePadding;
+            return _timersOpen ? new Size(Math.Max(strip, 320), 60 + 34) : new Size(strip, 60);
+        }
+    }
+
     protected override FrameworkElement CompactPart => CompactRoot;
     protected override FrameworkElement ExpandedPart => ExpandedRoot;
 
     public QuickPanelView() => InitializeComponent();
 
-    /// <summary>Rebuilds the panel; call before showing so the island sizes itself to the content.</summary>
-    public void Populate(IEnumerable<int> presets, bool timerRunning, IReadOnlyList<ToggleItem> toggles, int? shelfCount = null)
+    /// <summary>Refreshes the panel; call before showing so the island sizes itself to the content.</summary>
+    /// <param name="shelfCount">Files on the shelf, or null to leave the shelf button out (shelf switched off).</param>
+    public void Populate(IEnumerable<int> presets, bool timerRunning, int? shelfCount = null)
     {
-        ShelfButton.Visibility = shelfCount is null ? Visibility.Collapsed : Visibility.Visible;
-        ShelfButton.ToolTip = shelfCount is { } n ? $"File shelf ({n})" : null;
+        ShelfSlot.Visibility = shelfCount is null ? Visibility.Collapsed : Visibility.Visible;
+        ShelfBadge.Visibility = shelfCount is > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ShelfCount.Text = shelfCount is > 99 ? "99+" : shelfCount?.ToString() ?? "";
 
         TimerChips.Children.Clear();
-        foreach (var minutes in presets.Take(4))
+        foreach (var minutes in presets.Take(5))
         {
             var chip = new Button { Style = (Style)FindResource("ChipButton"), Content = FormatMinutes(minutes) };
             chip.Click += (_, _) => TimerRequested?.Invoke(minutes);
             TimerChips.Children.Add(chip);
         }
-        CancelTimerButton.Visibility = timerRunning ? Visibility.Visible : Visibility.Collapsed;
-
-        Toggles.Children.Clear();
-        foreach (var item in toggles) Toggles.Children.Add(CreateTile(item));
-        _toggleRows = (toggles.Count + 1) / 2;
-    }
-
-    private static Border CreateTile(ToggleItem item)
-    {
-        var icon = new TextBlock { Text = item.Icon, FontSize = 15, Margin = new Thickness(0, 0, 10, 0) };
-        icon.SetResourceReference(StyleProperty, "Icon");
-        var label = new TextBlock { Text = item.Label, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
-        var editor = item.CreateEditor();
-        editor.Margin = new Thickness(8, 0, 0, 0);
-
-        var row = new DockPanel();
-        DockPanel.SetDock(icon, Dock.Left);
-        DockPanel.SetDock(editor, Dock.Right);
-        row.Children.Add(icon);
-        row.Children.Add(editor);
-        row.Children.Add(label);
-
-        var tile = new Border
+        if (timerRunning)
         {
-            Height = TileHeight,
-            Margin = new Thickness(3),
-            Padding = new Thickness(12, 0, 10, 0),
-            CornerRadius = new CornerRadius(16),
-            Cursor = System.Windows.Input.Cursors.Hand,
-            ToolTip = item.Description,
-            Child = row,
-        };
-        tile.SetResourceReference(Border.BackgroundProperty, "SurfaceTile");
-        // The whole tile toggles; the switch itself handles its own clicks.
-        tile.MouseLeftButtonUp += (_, _) => item.Value = !item.Value;
-        return tile;
+            var cancel = new Button { Style = (Style)FindResource("ChipButton"), Content = "Cancel" };
+            cancel.SetResourceReference(ForegroundProperty, "AccentOrange");
+            cancel.Click += (_, _) => CancelTimerRequested?.Invoke();
+            TimerChips.Children.Add(cancel);
+        }
+        TimerButton.ToolTip = timerRunning ? "Timer (running)" : "Timer";
+
+        _timersOpen = false; // opens as the plain strip every time
+        TimerChips.Visibility = Visibility.Collapsed;
     }
 
-    private void CancelTimer_Click(object sender, RoutedEventArgs e) => CancelTimerRequested?.Invoke();
+    private void Timer_Click(object sender, RoutedEventArgs e)
+    {
+        _timersOpen = !_timersOpen;
+        TimerChips.Visibility = _timersOpen ? Visibility.Visible : Visibility.Collapsed;
+        OnLayoutChanged(); // the island grows to fit the presets (or shrinks back)
+    }
+
     private void Shelf_Click(object sender, RoutedEventArgs e) => ShelfRequested?.Invoke();
     private void Settings_Click(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke();
     private void Hide_Click(object sender, RoutedEventArgs e) => HideRequested?.Invoke();

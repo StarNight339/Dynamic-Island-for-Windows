@@ -21,8 +21,11 @@ public abstract class SettingItem : INotifyPropertyChanged
     /// <summary>Segoe Fluent glyph shown next to the label in the quick panel.</summary>
     public string? Icon { get; init; }
 
-    /// <summary>Also offer this setting in the right-click quick panel (toggles only).</summary>
-    public bool Quick { get; init; }
+    /// <summary>The section's main on/off switch (toggles only): shown in the section's header in Settings.</summary>
+    public bool IsPrimary { get; init; }
+
+    /// <summary>Fine-tuning: hidden in Settings unless "Show advanced" is on.</summary>
+    public bool IsAdvanced { get; set; }
 
     /// <summary>Editor goes on its own line under the label instead of on the right.</summary>
     public virtual bool WideEditor => false;

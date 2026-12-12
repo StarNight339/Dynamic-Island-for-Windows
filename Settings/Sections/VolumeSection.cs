@@ -10,6 +10,6 @@ public sealed class VolumeSection(SettingsStore store) : SettingsSection<VolumeS
     public override IEnumerable<SettingItem> Build()
     {
         yield return Toggle("Volume indicator", "Show the level when the volume or mute changes",
-            m => m.Enabled, (m, v) => m.Enabled = v, quick: true);
+            m => m.Enabled, (m, v) => m.Enabled = v, primary: true);
     }
 }

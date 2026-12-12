@@ -19,8 +19,15 @@ public partial class MediaView : IslandView
     public event Action? NextRequested;
     public event Action? PreviousRequested;
 
-    // Browsers often report no timeline; drop that row instead of leaving a gap.
-    public override Size ExpandedSize => new(400, _duration > TimeSpan.Zero ? 180 : 150);
+    // Browsers often report no timeline; drop that row instead of leaving a gap. Lyrics add two lines.
+    public override Size ExpandedSize => new(400, (_duration > TimeSpan.Zero ? 180 : 150) + (_lyrics is null ? 0 : 52));
+
+    // A little wider with lyrics, so the line being sung fits between artwork and equalizer.
+    public override Size CompactSize => new(_lyrics is null ? 300 : 360, 36);
+
+    private readonly DispatcherTimer _lyricTick = new() { Interval = TimeSpan.FromMilliseconds(100) };
+    private Core.Lyrics? _lyrics;
+    private int _lyricIndex = -2;
     protected override FrameworkElement CompactPart => CompactRoot;
     protected override FrameworkElement ExpandedPart => ExpandedRoot;
 
@@ -30,6 +37,7 @@ public partial class MediaView : IslandView
         BuildBars(CompactBars, 3, 14);
         BuildBars(ExpandedBars, 4, 20);
         _tick.Tick += (_, _) => RenderTimeline();
+        _lyricTick.Tick += (_, _) => RenderLyrics();
         // Only move while on the island; behind another activity (or gone) the bars would animate unseen forever.
         Loaded += (_, _) => ApplyMotion();
         Unloaded += (_, _) => ApplyMotion();
@@ -40,6 +48,49 @@ public partial class MediaView : IslandView
         var on = _playing && IsLoaded;
         AnimateBars(on);
         if (on) _tick.Start(); else _tick.Stop();
+        // Lyrics follow the song only while it plays on the island; the timer just picks the line, it draws nothing.
+        if (on && _lyrics is not null) _lyricTick.Start(); else _lyricTick.Stop();
+        RenderLyrics();
+    }
+
+    /// <summary>The song's synced lyrics, or null for none (the lyric lines disappear and the island shrinks back).</summary>
+    public void SetLyrics(Core.Lyrics? lyrics)
+    {
+        if (ReferenceEquals(lyrics, _lyrics)) return;
+        var hadLyrics = _lyrics is not null;
+        _lyrics = lyrics;
+        _lyricIndex = -2;
+        CompactLyric.Visibility = LyricsPanel.Visibility = lyrics is null ? Visibility.Collapsed : Visibility.Visible;
+        ApplyMotion();
+        if (hadLyrics != (lyrics is not null)) OnLayoutChanged();
+    }
+
+    private void RenderLyrics()
+    {
+        if (_lyrics is null) return;
+        var index = _lyrics.IndexAt(CurrentPosition() + TimeSpan.FromMilliseconds(150)); // a hair early reads in sync
+        if (index == _lyricIndex) return;
+        var forward = index > _lyricIndex;
+        _lyricIndex = index;
+
+        var lines = _lyrics.Lines;
+        var now = index >= 0 ? lines[index].Text : "";
+        var next = index + 1 < lines.Count ? lines[index + 1].Text : "";
+        if (now.Length == 0) now = "♪"; // intro or instrumental break
+        LyricNow.Text = CompactLyric.Text = now;
+        LyricNext.Text = next;
+
+        // The new line rises into place (or drops, after seeking back).
+        if (!IsLoaded) return;
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var duration = TimeSpan.FromMilliseconds(260);
+        var from = forward ? 10 : -10;
+        foreach (var (text, shift) in new[] { (LyricNow, LyricNowShift), (CompactLyric, CompactLyricShift) })
+        {
+            text.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, duration) { EasingFunction = ease });
+            shift.BeginAnimation(TranslateTransform.YProperty,
+                new DoubleAnimation(from, 0, duration) { EasingFunction = ease });
+        }
     }
 
     public void Update(string title, string artist, ImageSource? art, bool playing)
@@ -74,6 +125,7 @@ public partial class MediaView : IslandView
         _duration = duration;
         _positionAt = updatedAtUtc;
         RenderTimeline();
+        RenderLyrics(); // after a seek, jump to the right line straight away
     }
 
     private TimeSpan CurrentPosition()

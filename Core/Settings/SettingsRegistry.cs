@@ -22,12 +22,20 @@ public abstract class SettingsSection<T>(SettingsStore store) : ISettingsSection
     public abstract string Icon { get; }
     public abstract IEnumerable<SettingItem> Build();
 
+    /// <summary>Marks a fine-tuning row: shown only with "Show advanced" on.</summary>
+    protected static TItem Advanced<TItem>(TItem item) where TItem : SettingItem
+    {
+        item.IsAdvanced = true;
+        return item;
+    }
+
+    /// <param name="primary">The section's main on/off switch, shown in its group header.</param>
     protected ToggleItem Toggle(string label, string? description, Func<T, bool> get, Action<T, bool> set,
-        bool quick = false, string? icon = null) => new()
+        bool primary = false, string? icon = null) => new()
     {
         Label = label,
         Description = description,
-        Quick = quick,
+        IsPrimary = primary,
         Icon = icon ?? Icon,
         Get = () => get(Model),
         Set = v => { set(Model, v); store.Save<T>(); },
@@ -80,11 +88,15 @@ public abstract class SettingsSection<T>(SettingsStore store) : ISettingsSection
     };
 }
 
-/// <summary>All settings pages, in sidebar order.</summary>
-public sealed class SettingsRegistry(IReadOnlyList<ISettingsSection> sections)
-{
-    public IReadOnlyList<ISettingsSection> Sections => sections;
+/// <summary>
+/// A sidebar page grouping related sections (e.g. Appearance = Theme + Motion). A page with one section shows its
+/// rows directly; with several, each section is a group under its own header.
+/// </summary>
+/// <param name="Collapsible">Groups start folded to their header (and main switch), like the Activities page.</param>
+public sealed record SettingsPage(string Title, string Icon, IReadOnlyList<ISettingsSection> Sections, bool Collapsible = false);
 
-    public IEnumerable<ToggleItem> BuildQuickToggles() =>
-        sections.SelectMany(s => s.Build()).OfType<ToggleItem>().Where(t => t.Quick);
+/// <summary>All settings pages, in sidebar order.</summary>
+public sealed class SettingsRegistry(IReadOnlyList<SettingsPage> pages)
+{
+    public IReadOnlyList<SettingsPage> Pages => pages;
 }

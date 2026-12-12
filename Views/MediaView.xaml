@@ -10,6 +10,14 @@
                     <ImageBrush x:Name="CompactArt" Stretch="UniformToFill" />
                 </Border.Background>
             </Border>
+            <!-- The line being sung, between artwork and equalizer (only when the song has synced lyrics). -->
+            <TextBlock x:Name="CompactLyric" Margin="34,0,30,0" FontSize="12" FontWeight="SemiBold"
+                       VerticalAlignment="Center" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"
+                       Visibility="Collapsed" RenderTransformOrigin="0.5,0.5">
+                <TextBlock.RenderTransform>
+                    <TranslateTransform x:Name="CompactLyricShift" />
+                </TextBlock.RenderTransform>
+            </TextBlock>
             <StackPanel x:Name="CompactBars" Orientation="Horizontal" HorizontalAlignment="Right"
                         VerticalAlignment="Center" Height="16" />
         </Grid>
@@ -17,6 +25,7 @@
         <!-- Expanded: artwork + titles, timeline, controls -->
         <Grid x:Name="ExpandedRoot" Margin="20,18,20,12" Visibility="Collapsed">
             <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
@@ -41,7 +50,18 @@
                             VerticalAlignment="Center" Height="20" />
             </Grid>
 
-            <Grid Grid.Row="1" Margin="0,14,0,0" x:Name="TimelineRow">
+            <!-- Lyrics: the line being sung, and the next one dimmed below it. -->
+            <StackPanel x:Name="LyricsPanel" Grid.Row="1" Margin="0,14,0,0" Visibility="Collapsed" ClipToBounds="True">
+                <TextBlock x:Name="LyricNow" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis">
+                    <TextBlock.RenderTransform>
+                        <TranslateTransform x:Name="LyricNowShift" />
+                    </TextBlock.RenderTransform>
+                </TextBlock>
+                <TextBlock x:Name="LyricNext" FontSize="13" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource TextSecondary}" />
+            </StackPanel>
+
+            <Grid Grid.Row="2" Margin="0,14,0,0" x:Name="TimelineRow">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="40" />
                     <ColumnDefinition Width="*" />
@@ -53,7 +73,7 @@
                            HorizontalAlignment="Right" Text="0:00" />
             </Grid>
 
-            <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                 <Button Style="{StaticResource IslandButton}" Content="&#xE892;" Click="Prev_Click" />
                 <Button x:Name="PlayPauseButton" Style="{StaticResource IslandButton}" FontSize="24" Width="48" Height="48"
                         Margin="18,0" Content="&#xE768;" Click="PlayPause_Click" />

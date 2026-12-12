@@ -82,6 +82,12 @@
                 </Border>
                 <TextBlock Text="Dynamic Island" FontSize="15" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center" />
             </StackPanel>
+            <!-- Fine-tuning rows (springs, ports, folders, extra colours) stay out of the way unless asked for. -->
+            <DockPanel DockPanel.Dock="Bottom" Margin="14,10,10,0">
+                <CheckBox x:Name="AdvancedToggle" DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" Focusable="False"
+                          VerticalAlignment="Center" Checked="Advanced_Changed" Unchecked="Advanced_Changed" />
+                <TextBlock Text="Show advanced" FontSize="13" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />
+            </DockPanel>
             <ListBox x:Name="Nav" Background="Transparent" BorderThickness="0" Focusable="False"
                      ItemContainerStyle="{StaticResource NavItem}" SelectionChanged="Nav_SelectionChanged"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
