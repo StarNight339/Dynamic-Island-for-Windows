@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 
 namespace DynamicIsland.Views.Parts;
 
@@ -12,11 +13,24 @@ public partial class CompactRow : UserControl
     public static readonly DependencyProperty LeadingProperty = DependencyProperty.Register(
         nameof(Leading), typeof(object), typeof(CompactRow), new PropertyMetadata(null, OnSlotChanged));
 
-    /// <summary>Shown in a 24×24 area on the left.</summary>
+    /// <summary>
+    /// Shown in a 24×24 area on the left. A string is a glyph: drawn centred in the icon font (Segoe Fluent Icons) at
+    /// 16 px, in <see cref="LeadingBrush"/>; an emoji or other text falls back to a font that has it.
+    /// </summary>
     public object? Leading
     {
         get => GetValue(LeadingProperty);
         set => SetValue(LeadingProperty, value);
+    }
+
+    public static readonly DependencyProperty LeadingBrushProperty = DependencyProperty.Register(
+        nameof(LeadingBrush), typeof(Brush), typeof(CompactRow), new PropertyMetadata(null, OnSlotChanged));
+
+    /// <summary>Colour of a string <see cref="Leading"/> glyph (an accent); null = the row's text colour.</summary>
+    public Brush? LeadingBrush
+    {
+        get => (Brush?)GetValue(LeadingBrushProperty);
+        set => SetValue(LeadingBrushProperty, value);
     }
 
     public static readonly DependencyProperty LabelProperty = DependencyProperty.Register(
@@ -45,7 +59,20 @@ public partial class CompactRow : UserControl
 
     private void UpdateSlots()
     {
-        Fill(LeadingPresenter, Leading);
+        if (Leading is string glyph)
+        {
+            LeadingText.Text = glyph;
+            LeadingText.Visibility = Visibility.Visible;
+            if (LeadingBrush is { } brush) LeadingText.Foreground = brush;
+            else LeadingText.ClearValue(TextBlock.ForegroundProperty);
+            Fill(LeadingPresenter, null);
+        }
+        else
+        {
+            LeadingText.Text = "";
+            LeadingText.Visibility = Visibility.Collapsed;
+            Fill(LeadingPresenter, Leading);
+        }
         Fill(TrailingPresenter, Trailing);
 
         if (Label is string text)

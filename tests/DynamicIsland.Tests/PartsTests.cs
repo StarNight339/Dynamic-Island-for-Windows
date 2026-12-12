@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using DynamicIsland.Views.Parts;
 using Xunit;
 
@@ -39,5 +40,40 @@ public sealed class PartsTests
 
         header.Subtitle = "";
         Assert.Equal(Visibility.Collapsed, subtitle.Visibility);
+    });
+
+    [Fact]
+    public void Expanded_header_collapses_an_empty_title() => Sta.Run(() =>
+    {
+        var header = new ExpandedHeader { Title = "Build finished", Subtitle = "All tests passed" };
+        var title = Find<TextBlock>(header, "TitleText");
+        Assert.Equal(Visibility.Visible, title.Visibility);
+
+        header.Title = "";
+        Assert.Equal(Visibility.Collapsed, title.Visibility);
+        Assert.Equal(Visibility.Visible, Find<TextBlock>(header, "SubtitleText").Visibility);
+
+        header.Title = "Back";
+        Assert.Equal(Visibility.Visible, title.Visibility);
+        Assert.Equal("Back", title.Text);
+    });
+
+    [Fact]
+    public void Compact_row_shows_a_string_leading_as_a_centred_glyph() => Sta.Run(() =>
+    {
+        var accent = new SolidColorBrush(Colors.Orange);
+        var row = new CompactRow { Leading = "", LeadingBrush = accent };
+        var glyph = Find<TextBlock>(row, "LeadingText");
+        Assert.Equal("", glyph.Text);
+        Assert.Equal(Visibility.Visible, glyph.Visibility);
+        Assert.Equal(16, glyph.FontSize);
+        Assert.Equal(TextAlignment.Center, glyph.TextAlignment);
+        Assert.Same(accent, glyph.Foreground);
+        Assert.Equal(Visibility.Collapsed, Find<ContentPresenter>(row, "LeadingPresenter").Visibility);
+
+        var art = new Border();
+        row.Leading = art;
+        Assert.Equal(Visibility.Collapsed, glyph.Visibility);
+        Assert.Same(art, Find<ContentPresenter>(row, "LeadingPresenter").Content);
     });
 }

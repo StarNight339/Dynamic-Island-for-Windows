@@ -11,6 +11,11 @@
             <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
 
+        <!-- A string leading is a glyph: LeadingText (icon font, 16, centred); anything else in LeadingPresenter. -->
+        <TextBlock x:Name="LeadingText" Grid.Column="0" Width="24" Height="24" Margin="0,0,8,0"
+                   FontFamily="{DynamicResource IconFont}" FontSize="16" TextAlignment="Center"
+                   LineStackingStrategy="BlockLineHeight" LineHeight="24" TextTrimming="None"
+                   VerticalAlignment="Center" Visibility="Collapsed" />
         <ContentPresenter x:Name="LeadingPresenter" Grid.Column="0" Width="24" Height="24" Margin="0,0,8,0"
                           VerticalAlignment="Center" Visibility="Collapsed" />
 

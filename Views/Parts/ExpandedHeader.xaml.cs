@@ -5,7 +5,9 @@ namespace DynamicIsland.Views.Parts;
 
 /// <summary>
 /// The standard header of an open island: <see cref="Badge"/> (48×48: art, icon tile) · <see cref="Title"/> over
-/// <see cref="Subtitle"/> · <see cref="Trailing"/>. The subtitle disappears when empty and wraps to two lines at most.
+/// <see cref="Subtitle"/> · <see cref="Trailing"/>. An empty title or subtitle takes no line at all (so a
+/// subtitle-only header has no gap above it); the subtitle wraps to two lines at most. Empty badge / trailing slots
+/// collapse along with their gaps.
 /// </summary>
 public partial class ExpandedHeader : UserControl
 {
