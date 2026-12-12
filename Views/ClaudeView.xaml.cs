@@ -14,7 +14,8 @@ public partial class ClaudeView : IslandView
 
     public Phase Current { get; private set; }
 
-    public override Size ExpandedSize => new(400, Current == Phase.Working ? 142 : 128);
+    // PadExpanded 16 + title 20 + 2 + project 15 + 6 + detail (two lines) 34 + busy bar 10 + 5 + 20.
+    public override Size ExpandedSize => new(OpenWidth, Current == Phase.Working ? 128 : 113);
     protected override FrameworkElement CompactPart => CompactRoot;
     protected override FrameworkElement ExpandedPart => ExpandedRoot;
 
@@ -45,30 +46,42 @@ public partial class ClaudeView : IslandView
 
     public void Set(Phase phase, string project, string detail)
     {
+        var accentChanged = phase != Current;
         Current = phase;
-        ProjectText.Text = project;
+        ProjectText.Text = project.ToUpperInvariant();
         DetailText.Text = detail;
         DetailText.Visibility = string.IsNullOrWhiteSpace(detail) ? Visibility.Collapsed : Visibility.Visible;
 
-        var (title, label, brushKey) = phase switch
+        var (title, label) = phase switch
         {
-            Phase.Working => ("Claude is working", "Working", "AccentClaude"),
-            Phase.Waiting => ("Claude needs you", "Needs you", "AccentOrange"),
-            _ => ("Claude finished", "Done", "AccentGreen"),
+            Phase.Working => ("Claude is working", "Working"),
+            Phase.Waiting => ("Claude needs you", "Needs you"),
+            _ => ("Claude finished", "Done"),
         };
-        var brush = (Brush)FindResource(brushKey);
         TitleText.Text = title;
         CompactLabel.Text = label;
-        Spark.Foreground = CompactSpark.Foreground = brush;
-        Elapsed.Foreground = CompactElapsed.Foreground = brush;
+        var done = phase == Phase.Done;
+        Spark.Visibility = CompactSpark.Visibility = done ? Visibility.Collapsed : Visibility.Visible;
+        Check.Visibility = CompactCheck.Visibility = done ? Visibility.Visible : Visibility.Collapsed;
 
         WorkingBar.Visibility = phase == Phase.Working ? Visibility.Visible : Visibility.Collapsed;
         ApplyMotion();
         RenderElapsed();
+        if (accentChanged) OnAccentChanged();
         OnBubbleChanged();
     }
 
-    public override BubbleInfo Bubble => new("✳", CompactSpark.Foreground);
+    /// <summary>The phase's colour key: Claude while working, orange when it needs you, green when done.</summary>
+    private string AccentKey => Current switch
+    {
+        Phase.Working => "AccentClaude",
+        Phase.Waiting => "AccentOrange",
+        _ => "AccentGreen",
+    };
+
+    public override Color? Accent => ThemeColour(AccentKey);
+
+    public override BubbleInfo Bubble => new(Current == Phase.Done ? "" : "✳", (Brush)FindResource(AccentKey));
 
     private void RenderElapsed() =>
         Elapsed.Text = CompactElapsed.Text = FormatTime(DateTime.UtcNow - _startedAt);
