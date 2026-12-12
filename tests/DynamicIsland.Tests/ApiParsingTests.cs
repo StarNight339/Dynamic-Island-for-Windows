@@ -166,6 +166,17 @@ public sealed class ApiParsingTests
     [InlineData("bolt.png", true)]
     [InlineData("https://example.com/bolt.png", true)]
     [InlineData("data:image/png;base64,AAAA", true)]
+    [InlineData("http://example.com/icon", true)] // a URL needs no extension
+    [InlineData(@"\\server\share\bolt", true)] // UNC
+    [InlineData(@"C:\icons\bolt", true)]
+    [InlineData("file:///C:/icons/bolt.png", true)]
+    [InlineData("BOLT.PNG", true)]
+    [InlineData("photo.webp", true)]
+    [InlineData("v1.2", false)] // text with a dot or slash stays text
+    [InlineData("1/2", false)]
+    [InlineData("3.5 GB", false)]
+    [InlineData(@"a\b", false)]
+    [InlineData("notes.txt", false)]
     public void Icon_fields_tell_glyphs_from_picture_sources(string source, bool picture) =>
         Assert.Equal(picture, ApiItemRequest.LooksLikeImageSource(source));
 

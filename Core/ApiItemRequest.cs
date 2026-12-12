@@ -162,11 +162,19 @@ public sealed record ApiItemRequest
         return image is null ? null : new ApiIcon(null, image);
     }
 
-    /// <summary>True for "data:…", URLs and file paths; false for a glyph, an emoji or a short word.</summary>
+    private static readonly string[] ImageExtensions = [".png", ".jpg", ".jpeg", ".gif", ".bmp", ".ico", ".webp"];
+
+    /// <summary>
+    /// True for a data: URI, an http(s) or file URL, a full path (drive or UNC) or a name ending in a picture
+    /// extension; false for anything else, which is shown as text: a glyph, an emoji, or text such as "v1.2" or "1/2".
+    /// </summary>
     public static bool LooksLikeImageSource(string source)
     {
         var s = source.Trim();
-        return s.StartsWith("data:", StringComparison.OrdinalIgnoreCase) || s.Contains('/') || s.Contains('\\') || s.Contains('.');
+        if (s.StartsWith("data:", StringComparison.OrdinalIgnoreCase)) return true;
+        if (Uri.TryCreate(s, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" or "file") return true;
+        if (System.IO.Path.IsPathFullyQualified(s)) return true;
+        return ImageExtensions.Any(ext => s.EndsWith(ext, StringComparison.OrdinalIgnoreCase));
     }
 }
 
