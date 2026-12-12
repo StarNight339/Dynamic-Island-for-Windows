@@ -302,24 +302,13 @@ public partial class SettingsWindow : Window
         return text;
     }
 
-    private static readonly Style RowStyle = CreateRowStyle();
-
-    private static Style CreateRowStyle()
+    /// <summary>A row of a card (style "SettingsRow" in the window's resources dims it while disabled).</summary>
+    private static Border Row(UIElement child)
     {
-        var style = new Style(typeof(Border));
-        style.Triggers.Add(new Trigger { Property = IsEnabledProperty, Value = false, Setters = { new Setter(OpacityProperty, 0.45) } });
-        style.Seal();
-        return style;
+        var row = new Border { Child = child };
+        row.SetResourceReference(StyleProperty, "SettingsRow");
+        return row;
     }
-
-    private static Border Row(UIElement child) => new()
-    {
-        Child = child,
-        MinHeight = 44,
-        Padding = new Thickness(18, 14, 18, 14),
-        Background = Brushes.Transparent, // the whole row is hit-testable (folding headers)
-        Style = RowStyle,
-    };
 
     private static Border Separator() => new() { Height = 1, Margin = new Thickness(18, 0, 0, 0), Background = SeparatorBrush };
 
