@@ -270,12 +270,42 @@ public sealed class ApiParsingTests
             progress.Update("deploy", high, 10);
             var view = (DynamicIsland.Views.ApiItemView)activities.Current!.View;
             Assert.Equal(true, view.Item.Important);
+            Assert.True(activities.Current.Important); // breaks through a hidden island...
+            Assert.True(activities.Current.AutoExpand); // ...and opens, like an important notification
+            Assert.False(IslandVisibility.ShouldHide(userHidden: true, fullscreen: false, activities.Current));
             progress.Update("deploy", unsent, 20);
             Assert.Equal(true, view.Item.Important);
+            Assert.True(activities.Current!.Important);
             progress.Update("deploy", normal, 30);
             Assert.Equal(false, view.Item.Important);
+            Assert.Same(view, activities.Current!.View); // same view, edited in place
+            Assert.False(activities.Current.Important);
+            Assert.False(activities.Current.AutoExpand);
+            Assert.True(IslandVisibility.ShouldHide(userHidden: true, fullscreen: false, activities.Current));
         });
     }
+
+    [Fact]
+    public void Progress_turning_important_raises_current_changed() => Sta.Run(() =>
+    {
+        var activities = new ActivityManager();
+        var progress = new DynamicIsland.Providers.ProgressProvider(activities);
+        progress.Update("deploy", new ApiItemContent { Title = "Deploy" }, 10);
+        Assert.False(activities.Current!.Important);
+        Assert.False(activities.Current.AutoExpand);
+
+        var changes = 0;
+        activities.CurrentChanged += () => changes++;
+        progress.Update("deploy", new ApiItemContent(), 20); // nothing about importance: same activity
+        Assert.Equal(0, changes);
+        progress.Update("deploy", new ApiItemContent { Important = true }, 30);
+        Assert.Equal(1, changes); // the island re-renders: shows through a hide and opens
+        Assert.True(activities.Current!.Important);
+        Assert.True(activities.Current.AutoExpand);
+        progress.Update("deploy", new ApiItemContent { Important = false }, 40);
+        Assert.Equal(2, changes);
+        Assert.False(activities.Current!.Important);
+    });
 
     [Fact]
     public void Large_layout_only_with_a_hero_or_figures()

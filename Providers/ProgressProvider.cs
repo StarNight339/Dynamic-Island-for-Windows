@@ -5,7 +5,8 @@ namespace DynamicIsland.Providers;
 
 /// <summary>
 /// Progress bars pushed over the API, one activity per id. Each update edits the same view in place;
-/// at 100% it turns green and lingers briefly. A sender that goes quiet is cleaned up by <see cref="StaleAfter"/>.
+/// at 100% it turns green and lingers briefly. An important task breaks through a hidden island and opens straight
+/// away, like an important notification. A sender that goes quiet is cleaned up by <see cref="StaleAfter"/>.
 /// </summary>
 public sealed class ProgressProvider(ActivityManager activities)
 {
@@ -17,7 +18,8 @@ public sealed class ProgressProvider(ActivityManager activities)
 
     private sealed class Entry(Activity activity, ApiItemView view)
     {
-        public Activity Activity { get; } = activity;
+        /// <summary>Replaced (same id and view) when the task turns important or back, so the island re-evaluates it.</summary>
+        public Activity Activity { get; set; } = activity;
         public ApiItemView View { get; } = view;
         public ApiItemContent Content = Defaults;
         public double Fraction;
@@ -35,6 +37,11 @@ public sealed class ProgressProvider(ActivityManager activities)
         var t = GetOrCreate("progress:" + id);
         t.Content = update.Over(t.Content);
         if (percent is { } p && !double.IsNaN(p)) t.Fraction = Math.Clamp(p / 100, 0, 1);
+
+        // Like an important notification: breaks through a hidden island and opens straight away. "important": false /
+        // "priority": "normal" drops it again; leaving it out keeps it (see ApiItemContent.Over).
+        var important = t.Content.Important == true;
+        if (t.Activity.Important != important) t.Activity = NewActivity(t.Activity.Id, t.View, important);
 
         t.View.SetContent(t.Content with { Accent = t.Content.Accent ?? ApiItem.DefaultAccent });
         if (t.Fraction >= 1)
@@ -72,8 +79,11 @@ public sealed class ProgressProvider(ActivityManager activities)
         // same id comes back; drop them here so senders using a fresh id per task don't grow this forever.
         foreach (var stale in _tasks.Keys.Where(k => !activities.Contains(k)).ToList()) _tasks.Remove(stale);
         var view = new ApiItemView();
-        t = new Entry(new Activity { Id = key, View = view, Priority = Priority.Progress }, view);
+        t = new Entry(NewActivity(key, view, important: false), view);
         _tasks[key] = t;
         return t;
     }
+
+    private static Activity NewActivity(string key, ApiItemView view, bool important) =>
+        new() { Id = key, View = view, Priority = Priority.Progress, Important = important, AutoExpand = important };
 }
