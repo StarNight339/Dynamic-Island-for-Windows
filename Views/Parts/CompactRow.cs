@@ -6,9 +6,14 @@ namespace DynamicIsland.Views.Parts;
 
 /// <summary>
 /// The standard compact layout: <see cref="Leading"/> (icon, art, 24×24) · <see cref="Label"/> · <see cref="Trailing"/>
-/// (value, mini control). Height 36 and the <c>PadCompact</c> padding by default; empty slots take no space.
+/// (value, mini control), 8 px apart. Height 36 and the <c>PadCompact</c> padding by default; empty slots collapse
+/// along with their gap.
 /// </summary>
-public partial class CompactRow : UserControl
+/// <remarks>
+/// Built in code rather than XAML, so the content a view puts in the slots can carry its own x:Name (WPF refuses
+/// names inside a XAML-defined UserControl).
+/// </remarks>
+public class CompactRow : UserControl
 {
     public static readonly DependencyProperty LeadingProperty = DependencyProperty.Register(
         nameof(Leading), typeof(object), typeof(CompactRow), new PropertyMetadata(null, OnSlotChanged));
@@ -53,7 +58,70 @@ public partial class CompactRow : UserControl
         set => SetValue(TrailingProperty, value);
     }
 
-    public CompactRow() => InitializeComponent();
+    // The slots (internal for tests).
+    internal readonly TextBlock LeadingText = new()
+    {
+        Width = 24,
+        Height = 24,
+        Margin = new Thickness(0, 0, 8, 0),
+        FontSize = 16,
+        TextAlignment = TextAlignment.Center,
+        LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
+        LineHeight = 24,
+        TextTrimming = TextTrimming.None,
+        VerticalAlignment = VerticalAlignment.Center,
+        Visibility = Visibility.Collapsed,
+    };
+
+    internal readonly ContentPresenter LeadingPresenter = new()
+    {
+        Width = 24,
+        Height = 24,
+        Margin = new Thickness(0, 0, 8, 0),
+        VerticalAlignment = VerticalAlignment.Center,
+        Visibility = Visibility.Collapsed,
+    };
+
+    /// <summary>A string label shows here (styled); anything else in <see cref="LabelPresenter"/>.</summary>
+    internal readonly TextBlock LabelText = new()
+    {
+        TextWrapping = TextWrapping.NoWrap,
+        TextTrimming = TextTrimming.CharacterEllipsis,
+        VerticalAlignment = VerticalAlignment.Center,
+        Visibility = Visibility.Collapsed,
+    };
+
+    internal readonly ContentPresenter LabelPresenter = new()
+    {
+        VerticalAlignment = VerticalAlignment.Center,
+        Visibility = Visibility.Collapsed,
+    };
+
+    internal readonly ContentPresenter TrailingPresenter = new()
+    {
+        Margin = new Thickness(8, 0, 0, 0),
+        VerticalAlignment = VerticalAlignment.Center,
+        Visibility = Visibility.Collapsed,
+    };
+
+    public CompactRow()
+    {
+        Height = 36;
+        SetResourceReference(PaddingProperty, "PadCompact");
+        LeadingText.SetResourceReference(TextBlock.FontFamilyProperty, "IconFont");
+        LabelText.SetResourceReference(StyleProperty, "Text.BodyStrong");
+
+        var grid = new Grid { VerticalAlignment = VerticalAlignment.Center };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(LabelText, 1);
+        Grid.SetColumn(LabelPresenter, 1);
+        Grid.SetColumn(TrailingPresenter, 2);
+        foreach (var part in (UIElement[])[LeadingText, LeadingPresenter, LabelText, LabelPresenter, TrailingPresenter])
+            grid.Children.Add(part);
+        base.Content = grid;
+    }
 
     private static void OnSlotChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) => ((CompactRow)d).UpdateSlots();
 
