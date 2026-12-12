@@ -15,6 +15,13 @@ public sealed record BubbleInfo(string Icon, Brush Accent, ImageSource? Image = 
 /// </summary>
 public abstract class IslandView : UserControl
 {
+    // Standard sizes of the redesign (Main.dc.html). Views still pick their own sizes; these are what they move to.
+    public const double IdleHeight = 32;
+    public const double CompactHeight = 36;
+    public const double CompactWidth = 300;
+    public const double OpenWidth = 400;
+    public const double LargeWidth = 520;
+
     public virtual Size CompactSize => new(300, 36);
     public virtual Size ExpandedSize => new(400, 150);
 
@@ -100,6 +107,14 @@ public abstract class IslandView : UserControl
     public event Action? BubbleChanged;
 
     protected void OnBubbleChanged() => BubbleChanged?.Invoke();
+
+    /// <summary>This activity's colour (album art, timer orange…), which tints the island; null = no tint.</summary>
+    public virtual Color? Accent => null;
+
+    /// <summary>Raised when <see cref="Accent"/> changes (new album art, a new Claude phase…).</summary>
+    public event Action? AccentChanged;
+
+    protected void OnAccentChanged() => AccentChanged?.Invoke();
 
     /// <summary>Raised when <see cref="CompactSize"/> or <see cref="ExpandedSize"/> changed, so the island reshapes.</summary>
     public event Action? LayoutChanged;
