@@ -27,6 +27,21 @@ public abstract class SettingItem : INotifyPropertyChanged
     /// <summary>Fine-tuning: hidden in Settings unless "Show advanced" is on.</summary>
     public bool IsAdvanced { get; set; }
 
+    /// <summary>
+    /// Caption of the card this row sits in on its settings page: consecutive rows of the same group share a card.
+    /// Null = the section's title.
+    /// </summary>
+    public string? Group { get; set; }
+
+    /// <summary>When set, the row is greyed out while this returns false (e.g. a strength whose switch is off).</summary>
+    public Func<bool>? EnabledWhen { get; set; }
+
+    /// <summary>Whether the row can be used now (see <see cref="EnabledWhen"/>); re-read by <see cref="Refresh"/>.</summary>
+    public bool IsEnabled => EnabledWhen?.Invoke() ?? true;
+
+    /// <summary>Drawn on its own above the page's cards, without label or card (e.g. a live preview).</summary>
+    public virtual bool Standalone => false;
+
     /// <summary>Editor goes on its own line under the label instead of on the right.</summary>
     public virtual bool WideEditor => false;
 
