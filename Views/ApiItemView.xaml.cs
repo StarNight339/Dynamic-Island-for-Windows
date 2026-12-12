@@ -146,7 +146,7 @@ public partial class ApiItemView : IslandView
         else RenderOpen();
         OpenLayout.Visibility = _item.IsLarge ? Visibility.Collapsed : Visibility.Visible;
         LargeLayout.Visibility = _item.IsLarge ? Visibility.Visible : Visibility.Collapsed;
-        Countdown.Background = _accent;
+        InAccent(Countdown, Border.BackgroundProperty);
 
         UpdateAccent();
         UpdateSizes();
@@ -189,7 +189,7 @@ public partial class ApiItemView : IslandView
         foreach (var caption in new[] { OpenCaption, LargeCaption })
         {
             caption.Visibility = _item.Important ? Visibility.Visible : Visibility.Collapsed;
-            caption.Foreground = _accent;
+            InAccent(caption, TextBlock.ForegroundProperty);
         }
     }
 
@@ -205,7 +205,10 @@ public partial class ApiItemView : IslandView
         CompactBar.Visibility = Shown(_hasProgress && !_busy && !ShowsRing);
         CompactBusy.Visibility = Shown(_busy);
         CompactBar.Value = CompactRing.Value = _fraction;
-        CompactBar.Foreground = CompactRing.Foreground = CompactBusy.Foreground = CompactValue.Foreground = _accent;
+        InAccent(CompactBar, ApiProgressShape.ForegroundProperty);
+        InAccent(CompactRing, ApiProgressShape.ForegroundProperty);
+        InAccent(CompactBusy, IndeterminateBar.ForegroundProperty);
+        InAccent(CompactValue, TextBlock.ForegroundProperty);
         CompactValue.Text = _busy ? _compactStatus : PercentText;
     }
 
@@ -217,13 +220,14 @@ public partial class ApiItemView : IslandView
 
         OpenValue.Visibility = Shown(_hasProgress && !_busy);
         OpenValue.Text = PercentText;
-        OpenValue.Foreground = _accent;
+        InAccent(OpenValue, TextBlock.ForegroundProperty);
 
         OpenProgress.Visibility = Shown(_hasProgress);
         OpenBar.Visibility = Shown(!_busy);
         OpenBusy.Visibility = Shown(_busy);
         OpenBar.Value = _fraction;
-        OpenBar.Foreground = OpenBusy.Foreground = _accent;
+        InAccent(OpenBar, ApiProgressShape.ForegroundProperty);
+        InAccent(OpenBusy, IndeterminateBar.ForegroundProperty);
         OpenStatus.Text = _status;
         OpenStatus.Visibility = Shown(_busy && _status.Length > 0);
         CompactRowFill(OpenBarIcon, IconElement(_item.BarIcon, 18));
@@ -232,16 +236,16 @@ public partial class ApiItemView : IslandView
     private void RenderLarge()
     {
         var stats = _item.Stats ?? [];
-        Stat(0, Stat1, Stat1Icon, Stat1Value, Stat1Unit, Stat1Label, null);
-        Stat(1, Stat2, Stat2Icon, Stat2Value, Stat2Unit, Stat2Label, _accent);
+        Stat(0, Stat1, Stat1Icon, Stat1Value, Stat1Unit, Stat1Label, accent: false);
+        Stat(1, Stat2, Stat2Icon, Stat2Value, Stat2Unit, Stat2Label, accent: true);
 
-        void Stat(int i, Panel panel, ContentPresenter icon, TextBlock value, TextBlock unit, TextBlock label, Brush? valueBrush)
+        void Stat(int i, Panel panel, ContentPresenter icon, TextBlock value, TextBlock unit, TextBlock label, bool accent)
         {
             var stat = i < stats.Count ? stats[i] : null;
             panel.Visibility = Shown(stat is not null);
             value.Text = stat?.Value ?? "";
-            if (valueBrush is null) value.ClearValue(TextBlock.ForegroundProperty);
-            else value.Foreground = valueBrush;
+            if (accent) InAccent(value, TextBlock.ForegroundProperty);
+            else value.ClearValue(TextBlock.ForegroundProperty);
             unit.Text = stat?.Unit?.ToUpper(CultureInfo.CurrentCulture) ?? "";
             unit.Visibility = Shown(unit.Text.Length > 0);
             label.Text = stat?.Label ?? "";
@@ -253,7 +257,8 @@ public partial class ApiItemView : IslandView
         LargeBar.Visibility = Shown(!_busy);
         LargeBusy.Visibility = Shown(_busy);
         LargeBar.Value = _fraction;
-        LargeBar.Foreground = LargeBusy.Foreground = _accent;
+        InAccent(LargeBar, ApiProgressShape.ForegroundProperty);
+        InAccent(LargeBusy, IndeterminateBar.ForegroundProperty);
         CompactRowFill(LargeBarIcon, IconElement(_item.BarIcon, 20));
         LargeFigures.Visibility = Shown(stats.Count > 0 || _hasProgress);
 
@@ -279,17 +284,31 @@ public partial class ApiItemView : IslandView
         {
             var glyph = new TextBlock
             {
-                Text = text, FontSize = size, Foreground = _accent, TextTrimming = TextTrimming.None,
+                Text = text, FontSize = size, TextTrimming = TextTrimming.None,
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
             };
             glyph.SetResourceReference(TextBlock.FontFamilyProperty, "IconFont");
-            return glyph;
+            return InAccent(glyph, TextBlock.ForegroundProperty);
         }
-        return new Emoji.Wpf.TextBlock
+        return InAccent(new Emoji.Wpf.TextBlock
         {
-            Text = text, FontSize = size * 0.8, Foreground = _accent,
+            Text = text, FontSize = size * 0.8,
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-        };
+        }, TextBlock.ForegroundProperty);
+    }
+
+    /// <summary>
+    /// Text, bars and glyphs drawn on the washed capsule take <c>AccentActive</c>: the island's copy of this view's
+    /// <see cref="Accent"/>, nudged to stay readable on the wash and the theme (a dark sender colour on a dark
+    /// island, a pale one on a light theme). Only the badge fill keeps the raw colour; its glyph is picked to read on
+    /// it (<see cref="ReadableOn"/>). Like the other views, nothing is set until the island hosts the view.
+    /// </summary>
+    internal const string AccentKey = "AccentActive";
+
+    private static T InAccent<T>(T element, DependencyProperty property) where T : FrameworkElement
+    {
+        element.SetResourceReference(property, AccentKey);
+        return element;
     }
 
     private static void CompactRowFill(ContentPresenter slot, object? content) => Parts.CompactRow.Fill(slot, content);

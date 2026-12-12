@@ -26,6 +26,22 @@ public sealed class ApiItemViewTests
 
     private static Brush Solid(Color c) => new SolidColorBrush(c);
 
+    /// <summary>What the island hands its shown view as AccentActive (the accent nudged for contrast on its wash).</summary>
+    private static readonly Color Island = Color.FromRgb(0x12, 0x34, 0x56);
+
+    /// <summary>Puts the view in a host that provides AccentActive, as the island's HostInner does, and lays it out.</summary>
+    private static Grid Hosted(ApiItemView view, Color accentActive)
+    {
+        var host = new Grid();
+        host.Resources[ApiItemView.AccentKey] = Solid(accentActive);
+        host.Children.Add(view);
+        view.SetExpanded(true);
+        host.Measure(new Size(600, 400));
+        host.Arrange(new Rect(0, 0, 600, 400));
+        host.UpdateLayout();
+        return host;
+    }
+
     // ---- size rules ----
 
     [Fact]
@@ -188,7 +204,8 @@ public sealed class ApiItemViewTests
         view.SetContent(new ApiItemContent { Title = "Deploy failed", Important = true, Accent = Solid(Colors.Red) });
         Assert.Equal(Visibility.Visible, caption.Visibility);
         Assert.Equal("IMPORTANT", caption.Text);
-        Assert.Equal(Colors.Red, ((SolidColorBrush)caption.Foreground).Color);
+        Hosted(view, Island);
+        Assert.Equal(Island, ((SolidColorBrush)caption.Foreground).Color);
     });
 
     [Fact]
@@ -209,7 +226,8 @@ public sealed class ApiItemViewTests
         Assert.Equal(Visibility.Collapsed, Find<FrameworkElement>(view, "OpenValue").Visibility);
         Assert.Equal(Visibility.Collapsed, Find<FrameworkElement>(view, "OpenProgress").Visibility);
         Assert.Equal(Visibility.Visible, Find<Border>(view, "Countdown").Visibility);
-        Assert.Equal(Info, ((SolidColorBrush)Find<Border>(view, "Countdown").Background).Color);
+        Hosted(view, Island);
+        Assert.Equal(Island, ((SolidColorBrush)Find<Border>(view, "Countdown").Background).Color);
     });
 
     [Fact]
@@ -258,7 +276,9 @@ public sealed class ApiItemViewTests
         Assert.Equal("490", Find<TextBlock>(view, "Stat1Value").Text);
         Assert.Equal("KM", Find<TextBlock>(view, "Stat1Unit").Text);
         Assert.Equal("3h left", Find<TextBlock>(view, "Stat1Label").Text);
-        Assert.Equal(Green, ((SolidColorBrush)Find<TextBlock>(view, "Stat2Value").Foreground).Color);
+        Hosted(view, Island);
+        Assert.Equal(Island, ((SolidColorBrush)Find<TextBlock>(view, "Stat2Value").Foreground).Color);
+        Assert.NotEqual(Island, (Find<TextBlock>(view, "Stat1Value").Foreground as SolidColorBrush)?.Color);
         Assert.Equal(Visibility.Collapsed, Find<TextBlock>(view, "Stat2Unit").Visibility);
         Assert.Equal(Visibility.Visible, Find<ContentPresenter>(view, "Stat2Icon").Visibility);
         Assert.Equal(Visibility.Collapsed, Find<Image>(view, "Hero").Visibility);
@@ -300,6 +320,33 @@ public sealed class ApiItemViewTests
         view.ClearDone();
         Assert.Equal(Colors.Red, view.Accent);
         Assert.Equal(3, changes);
+    });
+
+    [Fact]
+    public void Accent_text_bars_and_glyphs_follow_the_islands_readable_accent() => Sta.Run(() =>
+    {
+        // A near-black sender colour would vanish on a dark island: everything drawn on the capsule takes AccentActive
+        // instead; only the badge fill keeps the raw colour, with a glyph picked to read on it.
+        var dark = Color.FromRgb(0x10, 0x10, 0x20);
+        var view = new ApiItemView();
+        view.SetContent(new ApiItemContent { Title = "Build", Accent = Solid(dark), BarIcon = new ApiIcon("\uE896") });
+        view.SetProgress(0.5);
+        var host = Hosted(view, Island);
+        view.SetExpanded(false);
+        host.UpdateLayout();
+
+        Assert.Equal(Island, view.CompactBar.Foreground is SolidColorBrush b ? b.Color : default);
+        Assert.Equal(Island, ((SolidColorBrush)view.CompactValue.Foreground).Color);
+        Assert.Equal(Island, ((SolidColorBrush)Find<TextBlock>(view, "OpenValue").Foreground).Color);
+        Assert.Equal(Island, ((SolidColorBrush)Find<ApiBar>(view, "OpenBar").Foreground).Color);
+        var barIcon = Assert.IsAssignableFrom<TextBlock>(Find<ContentPresenter>(view, "OpenBarIcon").Content);
+        Assert.Equal(Island, ((SolidColorBrush)barIcon.Foreground).Color);
+        Assert.Equal(dark, ((SolidColorBrush)view.CompactBadge.Background).Color);
+        Assert.Equal(Colors.White, ((SolidColorBrush)view.CompactGlyph.Foreground).Color);
+
+        // Done: the island hands over its green; the view follows without being re-rendered.
+        host.Resources[ApiItemView.AccentKey] = Solid(Green);
+        Assert.Equal(Green, ((SolidColorBrush)view.CompactValue.Foreground).Color);
     });
 
     [Fact]
