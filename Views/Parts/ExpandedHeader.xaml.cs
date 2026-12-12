@@ -22,7 +22,7 @@ public partial class ExpandedHeader : UserControl
 
     public static readonly DependencyProperty TitleProperty = DependencyProperty.Register(
         nameof(Title), typeof(string), typeof(ExpandedHeader),
-        new PropertyMetadata("", (d, e) => ((ExpandedHeader)d).TitleText.Text = (string?)e.NewValue ?? ""));
+        new PropertyMetadata("", OnTitleChanged));
 
     /// <summary>One line in <c>Text.Headline</c>.</summary>
     public string Title
@@ -53,6 +53,15 @@ public partial class ExpandedHeader : UserControl
     }
 
     public ExpandedHeader() => InitializeComponent();
+
+    /// <summary>An empty title takes no line, so a subtitle-only header doesn't leave a gap above it.</summary>
+    private static void OnTitleChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        var header = (ExpandedHeader)d;
+        var text = (string?)e.NewValue ?? "";
+        header.TitleText.Text = text;
+        header.TitleText.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
+    }
 
     private static void OnSubtitleChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {

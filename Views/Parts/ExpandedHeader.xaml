@@ -15,7 +15,7 @@
 
         <StackPanel Grid.Column="1" VerticalAlignment="Center">
             <TextBlock x:Name="TitleText" Style="{DynamicResource Text.Headline}" TextWrapping="NoWrap"
-                       TextTrimming="CharacterEllipsis" />
+                       TextTrimming="CharacterEllipsis" Visibility="Collapsed" />
             <!-- At most two lines: a fixed line height and a max height of two of them, trimmed with an ellipsis. -->
             <TextBlock x:Name="SubtitleText" Style="{DynamicResource Text.Body}" Foreground="{DynamicResource TextSecondary}"
                        Margin="0,2,0,0" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
