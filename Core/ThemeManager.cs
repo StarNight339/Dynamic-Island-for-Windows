@@ -75,6 +75,7 @@ public sealed class ThemeManager
         };
 
         _window.ApplyLook(pill, effect, t.Texture, Math.Clamp(t.TextureStrength, 1, 10) / 10.0, darkText);
+        _window.ApplyWash(t.ActivityColours, t.ColourStrength, surface);
         _window.ApplyShape(Math.Clamp(t.Scale, 80, 130) / 100.0, Math.Clamp(t.CornerRadius, 12, 48));
     }
 
@@ -121,6 +122,36 @@ public sealed class ThemeManager
         return toward;
     }
 
+    /// <summary>How much of an activity's colour washes over the capsule, per unit of colour strength: compact.</summary>
+    public const double WashCompact = 0.4;
+
+    /// <summary>The same for the open island (the strongest wash, so contrast is checked against it).</summary>
+    public const double WashOpen = 0.6;
+
+    /// <summary>The capsule's colour under a wash of <paramref name="accent"/> (strength × compact / open share).</summary>
+    public static Color Washed(Color surface, Color accent, double wash) => Mix(surface, accent, Math.Clamp(wash, 0, 1));
+
+    /// <summary>
+    /// <paramref name="accent"/> as the island draws it: at least 3:1 against the capsule even where the capsule is
+    /// washed in that same colour (the open island at <paramref name="strength"/>), or against the plain surface when
+    /// activity colours are off.
+    /// </summary>
+    public static Color IslandAccent(Color accent, Color surface, bool activityColours, double strength) =>
+        EnsureContrast(accent, activityColours ? Washed(surface, accent, strength * WashOpen) : surface);
+
+    /// <summary>Text and surface brushes for a light (<paramref name="darkText"/>) or dark capsule, by resource key.</summary>
+    public static IEnumerable<(string Key, Brush Brush)> TextBrushes(bool darkText)
+    {
+        var ink = darkText ? DarkText : Colors.White;
+        yield return ("TextPrimary", SolidBrush(ink, 0xFF));
+        yield return ("TextSecondary", SolidBrush(ink, darkText ? (byte)0xA6 : (byte)0x99));
+        yield return ("Track", SolidBrush(ink, darkText ? (byte)0x26 : (byte)0x33));
+        yield return ("SurfaceSubtle", SolidBrush(ink, 0x14));
+        yield return ("SurfaceTile", SolidBrush(ink, darkText ? (byte)0x14 : (byte)0x1C));
+        yield return ("SurfaceHover", SolidBrush(ink, darkText ? (byte)0x24 : (byte)0x2C));
+        yield return ("SurfaceBase", SolidBrush(darkText ? Color.FromRgb(0xF2, 0xF2, 0xF7) : Color.FromRgb(0x1C, 0x1C, 0x1E), 0xFF));
+    }
+
     // ---- pure helpers (unit-tested) ----
 
     /// <summary>"#RRGGBB", "RRGGBB", "#AARRGGBB" or a colour name; <paramref name="fallback"/> when it can't be read.</summary>
@@ -158,20 +189,18 @@ public sealed class ThemeManager
 
     private void ApplyTextColors(bool lightBackground)
     {
-        var ink = lightBackground ? DarkText : Colors.White;
-        var r = _window.Resources;
-        r["TextPrimary"] = SolidBrush(ink, 0xFF);
-        r["TextSecondary"] = SolidBrush(ink, lightBackground ? (byte)0xA6 : (byte)0x99);
-        r["Track"] = SolidBrush(ink, lightBackground ? (byte)0x26 : (byte)0x33);
-        r["SurfaceSubtle"] = SolidBrush(ink, 0x14);
-        r["SurfaceTile"] = SolidBrush(ink, lightBackground ? (byte)0x14 : (byte)0x1C);
-        r["SurfaceHover"] = SolidBrush(ink, lightBackground ? (byte)0x24 : (byte)0x2C);
-        r["SurfaceBase"] = SolidBrush(lightBackground ? Color.FromRgb(0xF2, 0xF2, 0xF7) : Color.FromRgb(0x1C, 0x1C, 0x1E), 0xFF);
+        foreach (var (key, brush) in TextBrushes(lightBackground)) _window.Resources[key] = brush;
     }
+
+    /// <summary>Activity colours with no setting of their own: fixed in the tokens, nudged for contrast on the island.</summary>
+    private static readonly string[] TokenAccents = ["AccentInfo", "AccentProgress", "AccentShelf", "AccentMediaDefault"];
 
     /// <summary>
     /// The accents as chosen go to the app (settings window); the island gets them nudged to at least 3:1 contrast
     /// against its own surface, so an orange timer or a green "done" never vanishes on a light or colourful theme.
+    /// The check is made against the surface washed in the accent's own colour (<see cref="IslandAccent"/>), since
+    /// that's what an activity's accents sit on. The timer follows the orange setting; the other activity colours
+    /// come from the tokens (Themes/Tokens.xaml) and only get the island's nudge.
     /// </summary>
     private void ApplyAccents(ThemeSettings t, Color surface)
     {
@@ -182,12 +211,18 @@ public sealed class ThemeManager
             ("AccentGreen", ParseColor(t.Green, ParseColor(defaults.Green, Colors.Green))),
             ("AccentOrange", ParseColor(t.Orange, ParseColor(defaults.Orange, Colors.Orange))),
             ("AccentRed", ParseColor(t.Red, ParseColor(defaults.Red, Colors.Red))),
+            ("AccentTimer", ParseColor(t.Orange, ParseColor(defaults.Orange, Colors.Orange))),
         };
         var app = Application.Current.Resources;
         foreach (var (key, color) in accents)
         {
             app[key] = SolidBrush(color, 0xFF);
-            _window.Resources[key] = SolidBrush(EnsureContrast(color, surface), 0xFF);
+            _window.Resources[key] = SolidBrush(IslandAccent(color, surface, t.ActivityColours, t.ColourStrength), 0xFF);
+        }
+        foreach (var key in TokenAccents)
+        {
+            if (app[key + "Color"] is not Color color) continue;
+            _window.Resources[key] = SolidBrush(IslandAccent(color, surface, t.ActivityColours, t.ColourStrength), 0xFF);
         }
     }
 

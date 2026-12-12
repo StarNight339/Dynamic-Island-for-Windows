@@ -37,6 +37,9 @@ public partial class IslandWindow : Window
     private readonly Spring _split;                    // 0 = bubble merged into the capsule, 1 = split off
     private readonly Spring _tiltX, _tiltY;            // pointer over the open island, -1..1
     private readonly Spring _tuck;                     // 0 = shown, 1 = shrunk into a dot and popped (hidden)
+    private readonly Spring _attach;                   // 0 = floating capsule, 1 = notch hanging from the screen edge
+    private readonly Spring _washOn;                   // accent wash: 0 = none, 1 = full (× strength)
+    private readonly Spring _washMix;                  // accent wash: old colour (0) → new colour (1)
     private readonly SpringLoop _loop;
 
     private IslandView? _shown;
@@ -111,12 +114,18 @@ public partial class IslandWindow : Window
         _tiltX = new Spring(0, tolerance: 0.002);
         _tiltY = new Spring(0, tolerance: 0.002);
         _tuck = new Spring(0, tolerance: 0.002);
-        _loop = new SpringLoop(OnFrame, _width, _height, _radius, _pop, _fade, _blend, _morph, _split, _tiltX, _tiltY, _tuck);
+        _attach = new Spring(0, tolerance: 0.002);
+        _washOn = new Spring(0, tolerance: 0.002);
+        _washMix = new Spring(1, tolerance: 0.002);
+        _loop = new SpringLoop(OnFrame, _width, _height, _radius, _pop, _fade, _blend, _morph, _split, _tiltX, _tiltY, _tuck,
+            _attach, _washOn, _washMix);
         ApplyMotionSettings();
 
-        // The theme overlays move with the capsule (squash + parallax).
-        PillTexture.RenderTransform = PillSheen.RenderTransform = PillTransform;
-        PillTexture.RenderTransformOrigin = PillSheen.RenderTransformOrigin = new Point(0.5, 0);
+        // The wash and theme overlays move with the capsule (squash + parallax).
+        PillTint.RenderTransform = PillTexture.RenderTransform = PillSheen.RenderTransform = PillTransform;
+        PillTint.RenderTransformOrigin = PillTexture.RenderTransformOrigin = PillSheen.RenderTransformOrigin = new Point(0.5, 0);
+        PillTint.Fill = _washBrush;
+        BubbleTint.Fill = _bubbleWashBrush;
 
         _activities.CurrentChanged += Render;
         _activities.SecondaryChanged += Render;
@@ -166,6 +175,10 @@ public partial class IslandWindow : Window
         _width.Configure(p);
         _height.Configure(p);
         _radius.Configure(p.WithDampingRatio(Math.Min(1, p.DampingRatio + 0.18))); // corners settle calmer
+        _attach.Configure(p.WithDampingRatio(Math.Min(1, p.DampingRatio + 0.18))); // docks like the corners
+        // The wash: a calm colour change, never a flash.
+        _washOn.Configure(p.WithStiffness(0.8).Critical());
+        _washMix.Configure(p.WithStiffness(0.8).Critical());
         _split.Configure(p.WithStiffness(0.8)); // a touch slower, so the pull-apart reads as liquid
         // Content: softer and critically damped, so it follows the container a beat later and never wobbles.
         _blend.Configure(p.WithStiffness(0.7).Critical());
@@ -255,9 +268,15 @@ public partial class IslandWindow : Window
             if (motion.Morphing && _shown is not null) ghost = Snapshot();
             HostInner.Content = view;
             // Reshape when the shown view's size changes on its own (e.g. lyrics arrive for the song).
-            if (_shown is not null) _shown.LayoutChanged -= Render;
+            if (_shown is not null)
+            {
+                _shown.LayoutChanged -= Render;
+                _shown.AccentChanged -= UpdateWash;
+            }
             view.LayoutChanged += Render;
+            view.AccentChanged += UpdateWash;
             _shown = view;
+            UpdateWash();
         }
         view.SetExpanded(expanded);
 
@@ -292,13 +311,23 @@ public partial class IslandWindow : Window
         if (swapped) FadeInContent(scaleFrom: 0.88, ghost);
         _loop.Kick();
         UpdateVisibility(); // an important notification breaks through a hide; the island hides again once it's gone
+        RetargetAttach();
+    }
+
+    /// <summary>Idle floats as a capsule; everything else hangs from the screen edge. Hiding lets go of the edge first.</summary>
+    private void RetargetAttach()
+    {
+        var target = State != IslandState.Idle && !_hidden ? 1 : 0;
+        if (_attach.Target == target) return;
+        _attach.Target = target;
+        _loop.Kick();
     }
 
     /// <summary>Theme: the capsule's background and effect overlays. Called by <see cref="ThemeManager"/>.</summary>
     /// <param name="darkText">The theme is light (dark text): the glass rim is toned down so it doesn't glare.</param>
     public void ApplyLook(Brush background, string effect, bool texture, double textureOpacity, bool darkText)
     {
-        Pill.Background = background;
+        Pill.Fill = background;
         Bubble.Background = background;
         Bridge.Fill = background;
         // Glass is frosted: a fine grain over the tint gives it the look of etched glass (Windows can't blur
@@ -306,7 +335,7 @@ public partial class IslandWindow : Window
         var glass = effect == ThemeEffects.Glass;
         PillTexture.Visibility = texture || glass ? Visibility.Visible : Visibility.Collapsed;
         PillTexture.Opacity = texture ? textureOpacity : 0.4;
-        if (texture || glass) PillTexture.Background ??= CreateGrain();
+        if (texture || glass) PillTexture.Fill ??= CreateGrain();
         PillSheen.Visibility = glass ? Visibility.Visible : Visibility.Collapsed;
         PillSheen.Opacity = darkText ? 0.7 : 1;
 
@@ -314,7 +343,7 @@ public partial class IslandWindow : Window
         OnFrame();
     }
 
-    /// <summary>Theme: island size (the whole window scales) and the expanded corner radius.</summary>
+    /// <summary>Theme: island size (the whole window scales) and the open island's (bottom) corner radius.</summary>
     public void ApplyShape(double scale, double expandedRadius)
     {
         var changed = Math.Abs(scale - _scale) > 0.001 || Math.Abs(expandedRadius - _expandedRadius) > 0.01;
