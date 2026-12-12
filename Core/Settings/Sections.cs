@@ -150,6 +150,22 @@ public sealed class ThemeSettings : ISettingsModel
     public string Orange { get; set; } = "#FF9F0A";
     public string Red { get; set; } = "#FF453A";
 
+    /// <summary>The island takes on a wash of the current activity's colour (album art, timer orange…).</summary>
+    public bool ActivityColours { get; set; } = true;
+
+    /// <summary>
+    /// How strong that wash is, 0..1. Clamped when set, so an out-of-range value in settings.json loads as the
+    /// nearest valid one (and a non-number as the default).
+    /// </summary>
+    public double ColourStrength
+    {
+        get => _colourStrength;
+        set => _colourStrength = double.IsFinite(value) ? Math.Clamp(value, 0, 1) : DefaultColourStrength;
+    }
+
+    public const double DefaultColourStrength = 0.4;
+    private double _colourStrength = DefaultColourStrength;
+
     /// <summary>Island size in percent (80–130).</summary>
     public int Scale { get; set; } = 100;
 
