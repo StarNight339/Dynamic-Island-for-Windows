@@ -64,9 +64,9 @@ public partial class ApiItemView : IslandView
     /// <summary>The colour the island tints with: the sender's, Info blue by default, green once a progress is done.</summary>
     public override Color? Accent => _accentColor;
 
-    /// <summary>A progress item can split off into the bubble; a notification can't.</summary>
+    /// <summary>A progress item can split off into the bubble (washed in the same colour as the island); a notification can't.</summary>
     public override BubbleInfo? Bubble =>
-        _hasProgress ? new BubbleInfo(_item.Icon ?? "", _item.Accent ?? ApiItem.DefaultAccent, _item.Image?.Still) : null;
+        _hasProgress ? new BubbleInfo(_item.Icon ?? "", _accent, _item.Image?.Still) : null;
 
     /// <summary>What is shown (as last set).</summary>
     public ApiItemContent Item => _item;
@@ -326,6 +326,7 @@ public partial class ApiItemView : IslandView
         if (color == _accentColor) return;
         _accentColor = color;
         OnAccentChanged();
+        if (_hasProgress) OnBubbleChanged(); // the bubble is washed in the accent too (e.g. green once done)
     }
 
     private void UpdateSizes()

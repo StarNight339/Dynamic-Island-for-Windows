@@ -381,6 +381,28 @@ public sealed class ApiItemViewTests
     });
 
     [Fact]
+    public void Bubble_turns_green_when_the_progress_is_done() => Sta.Run(() =>
+    {
+        var view = new ApiItemView();
+        view.SetContent(new ApiItemContent { Title = "T", Accent = Solid(Colors.Red) });
+        view.SetProgress(0.5);
+        Assert.Equal(Colors.Red, ((SolidColorBrush)view.Bubble!.Accent).Color);
+        var changes = 0;
+        view.BubbleChanged += () => changes++;
+
+        view.SetProgress(0.6); // same colour: the bubble needn't refresh
+        Assert.Equal(0, changes);
+        view.SetDone();
+        Assert.True(changes > 0);
+        Assert.Equal(Green, ((SolidColorBrush)view.Bubble!.Accent).Color);
+
+        changes = 0;
+        view.ClearDone();
+        Assert.True(changes > 0);
+        Assert.Equal(Colors.Red, ((SolidColorBrush)view.Bubble!.Accent).Color);
+    });
+
+    [Fact]
     public void Done_check_replaces_an_image_badge() => Sta.Run(() =>
     {
         var view = new ApiItemView("T", null, "", Solid(Info), Picture(4, 4));
