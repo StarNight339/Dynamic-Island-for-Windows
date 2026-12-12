@@ -20,12 +20,20 @@ public static class ImageLoader
     private const long MaxBytes = 5 * 1024 * 1024;
     private const int DecodeSize = 128; // badge is 48 DIPs; enough for 200% scaling
 
-    /// <summary>Decode width for a title wordmark (up to 160 DIPs wide).</summary>
+    /// <summary>Decode size (largest side) for a title wordmark (up to 160 DIPs wide).</summary>
     public const int WordmarkDecodeSize = 320;
 
-    /// <summary>Decode width for a hero picture (up to 440 DIPs wide).</summary>
+    /// <summary>Decode size (largest side) for a hero picture (up to 440 Ã— 160 DIPs).</summary>
     public const int HeroDecodeSize = 880;
     private const int MaxFrames = 300;
+
+    /// <summary>
+    /// Animated GIFs keep every frame in memory, so their frames are decoded smaller than a still (a hero GIF at
+    /// 440 px instead of 880; badges and wordmarks are smaller anyway) and only as many frames are kept as fit
+    /// <see cref="MaxFrameBytesTotal"/> (64 MB: about 85 frames of a square 440 px GIF, all 300 of a badge).
+    /// </summary>
+    internal const int MaxAnimatedSide = 440;
+    internal const long MaxFrameBytesTotal = 64L * 1024 * 1024;
 
     // The GIF header's canvas size is attacker/sender controlled (a few KB can claim 65535x65535). Compositing works
     // on a full-size canvas per frame, so cap the side and the total pixels across all frames.
@@ -41,7 +49,10 @@ public static class ImageLoader
         return http;
     }
 
-    /// <param name="decodeSize">Largest side, in pixels, the picture is decoded at (badges use the default).</param>
+    /// <param name="decodeSize">
+    /// The picture is decoded so its largest side is at most this many pixels (badges use the default); smaller
+    /// pictures keep their size. Animated GIF frames are capped at <see cref="MaxAnimatedSide"/>.
+    /// </param>
     public static async Task<NotifyImage?> LoadAsync(string? source, int decodeSize = DecodeSize)
     {
         if (string.IsNullOrWhiteSpace(source)) return null;
@@ -81,16 +92,35 @@ public static class ImageLoader
         return await File.ReadAllBytesAsync(path);
     }
 
+    /// <summary>
+    /// Decodes a still so its largest side is at most <paramref name="decodeSize"/> pixels (never upscaled). WPF can
+    /// only shrink one side while decoding, so the header's size is read first to pick the width or the height.
+    /// </summary>
     private static ImageSource Decode(byte[] bytes, int decodeSize)
     {
+        var (width, height) = PixelSize(bytes);
         var bmp = new BitmapImage();
         bmp.BeginInit();
         bmp.CacheOption = BitmapCacheOption.OnLoad;
-        bmp.DecodePixelWidth = decodeSize;
+        if (Math.Max(width, height) > decodeSize)
+        {
+            if (height > width) bmp.DecodePixelHeight = decodeSize;
+            else bmp.DecodePixelWidth = decodeSize;
+        }
         bmp.StreamSource = new MemoryStream(bytes);
         bmp.EndInit();
         bmp.Freeze();
         return bmp;
+    }
+
+    /// <summary>The first frame's size in pixels, read from the header without decoding the pixels.</summary>
+    private static (int Width, int Height) PixelSize(byte[] bytes)
+    {
+        using var stream = new MemoryStream(bytes);
+        var decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.DelayCreation | BitmapCreateOptions.IgnoreColorProfile,
+            BitmapCacheOption.None);
+        var frame = decoder.Frames[0];
+        return (frame.PixelWidth, frame.PixelHeight);
     }
 
     /// <summary>
@@ -112,7 +142,12 @@ public static class ImageLoader
         var canvas = new int[width * height];
         int[]? restore = null;
 
-        var budget = (int)Math.Max(2, MaxGifPixelsTotal / ((long)width * height));
+        // Frames are kept at most this big; the budgets bound the compositing work (full canvas per frame) and the
+        // memory the scaled frames keep.
+        decodeSize = Math.Min(decodeSize, MaxAnimatedSide);
+        var (frameW, frameH) = ScaledSize(width, height, decodeSize);
+        var budget = (int)Math.Max(2, Math.Min(MaxGifPixelsTotal / ((long)width * height),
+            MaxFrameBytesTotal / (4L * frameW * frameH)));
         var count = Math.Min(Math.Min(decoder.Frames.Count, MaxFrames), budget);
         var frames = new ImageSource[count];
         var delays = new TimeSpan[count];
@@ -155,6 +190,13 @@ public static class ImageLoader
         }
 
         return new NotifyImage(frames[0], frames, delays);
+    }
+
+    /// <summary>The size a <paramref name="width"/> Ã— <paramref name="height"/> frame is scaled to by <see cref="Scale"/>.</summary>
+    internal static (int Width, int Height) ScaledSize(int width, int height, int decodeSize)
+    {
+        var factor = Math.Min(1, (double)decodeSize / Math.Max(width, height));
+        return (Math.Max(1, (int)Math.Round(width * factor)), Math.Max(1, (int)Math.Round(height * factor)));
     }
 
     private static ImageSource Scale(int decodeSize, BitmapSource bmp)
