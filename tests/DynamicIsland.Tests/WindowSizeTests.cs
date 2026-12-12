@@ -19,11 +19,14 @@ public sealed class WindowSizeTests
     }
 
     [Fact]
-    public void Large_island_with_split_bubble_fits_the_window()
+    public void Widest_compact_island_with_split_bubble_fits_the_window()
     {
-        // Capsule and bubble are centred as a pair; the bubble (36, overshooting to 1.1×) sits a gap plus an ear away.
+        // The bubble only splits off a compact island; the widest is 360 (lyrics or a progress ring). Capsule and
+        // bubble are centred as a pair: both ears, the gap (8, plus 10 more when attached) and the bubble overshooting
+        // to 1.1×.
         const double bubble = 36 * 1.1;
-        var pair = IslandView.LargeWidth + IslandWindow.BubbleGap + IslandWindow.EarCompact + bubble;
+        var pair = IslandWindow.EarCompact + ApiItemView.RingCompactWidth + IslandWindow.BubbleGap + 10
+                   + IslandWindow.EarCompact + bubble;
 
         Assert.True(pair <= IslandWindow.BaseWidth, $"needs {pair:F1} wide, window is {IslandWindow.BaseWidth}");
     }
