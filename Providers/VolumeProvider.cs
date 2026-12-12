@@ -75,7 +75,7 @@ public sealed class VolumeProvider : IDisposable
             : percent < 67 ? "\uE994"
             : "\uE995";
         _view.Set(glyph, muted ? "Muted" : "Volume", muted ? 0 : level, muted ? "" : percent.ToString(),
-            Notifier.Brush(muted ? "TextSecondary" : "TextPrimary"));
+            null, muted ? "TextSecondary" : "TextPrimary"); // the island's own text colour, so it reads on Light too
         _activities.Post(_activity, TimeSpan.FromSeconds(1.6));
     }
 

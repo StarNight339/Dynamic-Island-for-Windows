@@ -66,7 +66,7 @@ public sealed class BatteryProvider
         else
         {
             _view.Set(ClockView.BatteryGlyph(percent, false), "On battery", percent / 100.0, $"{percent}%",
-                Notifier.Brush(percent <= 20 ? "AccentRed" : "TextPrimary"));
+                percent <= 20 ? Notifier.Brush("AccentRed") : null); // null: the island's own text colour
         }
         _activities.Post(_activity, TimeSpan.FromSeconds(3));
     }
