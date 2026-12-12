@@ -149,7 +149,6 @@ public sealed class ThemeManager
         yield return ("TextPrimary", SolidBrush(ink, 0xFF));
         yield return ("TextSecondary", SolidBrush(ink, darkText ? (byte)0xA6 : (byte)0x99));
         yield return ("Track", SolidBrush(ink, darkText ? (byte)0x26 : (byte)0x33));
-        yield return ("SurfaceSubtle", SolidBrush(ink, 0x14));
         yield return ("SurfaceTile", SolidBrush(ink, darkText ? (byte)0x14 : (byte)0x1C));
         yield return ("SurfaceHover", SolidBrush(ink, darkText ? (byte)0x24 : (byte)0x2C));
         yield return ("SurfaceBase", SolidBrush(darkText ? Color.FromRgb(0xF2, 0xF2, 0xF7) : Color.FromRgb(0x1C, 0x1C, 0x1E), 0xFF));

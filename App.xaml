@@ -17,7 +17,6 @@
             <SolidColorBrush x:Key="Track" Color="#33FFFFFF" />
             <!-- Accent brushes (AccentGreen, AccentOrange, AccentRed, AccentClaude, ...) live in Themes/Tokens.xaml. -->
             <!-- Island surfaces; ThemeManager overrides these (and the text brushes) on the island window. -->
-            <SolidColorBrush x:Key="SurfaceSubtle" Color="#14FFFFFF" />
             <SolidColorBrush x:Key="SurfaceTile" Color="#1CFFFFFF" />
             <SolidColorBrush x:Key="SurfaceHover" Color="#2CFFFFFF" />
             <SolidColorBrush x:Key="SurfaceBase" Color="#FF1C1C1E" />

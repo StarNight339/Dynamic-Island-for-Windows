@@ -49,14 +49,8 @@
     <CornerRadius x:Key="RadiusL">20</CornerRadius>
     <CornerRadius x:Key="RadiusIsland">28</CornerRadius>
     <CornerRadius x:Key="RadiusFull">999</CornerRadius>
-    <sys:Double x:Key="RadiusIslandValue">28</sys:Double>
 
     <!-- ==== Spacing ==== -->
-    <sys:Double x:Key="Space4">4</sys:Double>
-    <sys:Double x:Key="Space8">8</sys:Double>
-    <sys:Double x:Key="Space12">12</sys:Double>
-    <sys:Double x:Key="Space16">16</sys:Double>
-    <sys:Double x:Key="Space24">24</sys:Double>
     <!-- Inside the capsule: compact pill (left, top, right, bottom) and the open island. -->
     <Thickness x:Key="PadCompact">8,0,14,0</Thickness>
     <Thickness x:Key="PadExpanded">22,16,22,20</Thickness>
