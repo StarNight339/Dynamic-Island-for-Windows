@@ -8,8 +8,8 @@ public partial class TimerView : IslandView
     public event Action? CancelRequested;
     public event Action? AddMinuteRequested;
 
-    // PadExpanded 16 + caption 15 + 4 + countdown 44 + 10 + bar 5 + 20 (the buttons, 80, fit beside it).
-    public override Size ExpandedSize => new(OpenWidth, 114);
+    // PadExpanded 16 + 80 (chip 28 + 8 + cancel 44; caption 15 + 4 + countdown 44 + 10 + bar 5 beside it) + 20.
+    public override Size ExpandedSize => new(OpenWidth, 116);
     protected override FrameworkElement CompactPart => CompactRoot;
     protected override FrameworkElement ExpandedPart => ExpandedRoot;
 
