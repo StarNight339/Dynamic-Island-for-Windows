@@ -1,7 +1,6 @@
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using DynamicIsland.Core;
 using DynamicIsland.Core.Settings;
@@ -14,11 +13,9 @@ public partial class IslandWindow : Window
 {
     private const double BaseWidth = 560;
     private const double BaseHeight = 240;
-    private const double IslandTop = 6;
 
     /// <summary>Space between the capsule and the split-off bubble.</summary>
     private const double BubbleGap = 8;
-
 
     private double _expandedRadius = 36;
     private double _scale = 1;
