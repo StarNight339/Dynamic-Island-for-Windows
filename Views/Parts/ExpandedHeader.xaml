@@ -1,0 +1,29 @@
+<UserControl x:Class="DynamicIsland.Views.Parts.ExpandedHeader"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Top of an open island: badge (48×48) · title over subtitle · trailing. 14 px after the badge, 8 before trailing.
+         Empty slots collapse along with their gap. -->
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+
+        <ContentPresenter x:Name="BadgePresenter" Grid.Column="0" Width="48" Height="48" Margin="0,0,14,0"
+                          VerticalAlignment="Center" Visibility="Collapsed" />
+
+        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+            <TextBlock x:Name="TitleText" Style="{DynamicResource Text.Headline}" TextWrapping="NoWrap"
+                       TextTrimming="CharacterEllipsis" />
+            <!-- At most two lines: a fixed line height and a max height of two of them, trimmed with an ellipsis. -->
+            <TextBlock x:Name="SubtitleText" Style="{DynamicResource Text.Body}" Foreground="{DynamicResource TextSecondary}"
+                       Margin="0,2,0,0" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                       LineStackingStrategy="BlockLineHeight" LineHeight="17" MaxHeight="34"
+                       Visibility="Collapsed" />
+        </StackPanel>
+
+        <ContentPresenter x:Name="TrailingPresenter" Grid.Column="2" Margin="8,0,0,0"
+                          VerticalAlignment="Center" Visibility="Collapsed" />
+    </Grid>
+</UserControl>
