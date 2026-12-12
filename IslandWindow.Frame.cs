@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Media;
+using DynamicIsland.Core;
 
 namespace DynamicIsland;
 
@@ -12,27 +13,43 @@ public partial class IslandWindow
     {
         var width = Math.Max(0, _width.Value);
         var height = Math.Max(0, _height.Value);
-        var radius = Math.Min(Math.Max(0, _radius.Value), Math.Min(width, height) / 2);
-        var (shrink, pop) = DotHide(ref width, ref height, ref radius);
-        Pill.Width = width;
-        Pill.Height = height;
-        Pill.CornerRadius = new CornerRadius(radius);
-        foreach (var overlay in (ReadOnlySpan<System.Windows.Controls.Border>)[PillTexture, PillSheen])
+        var radius = Math.Min(Math.Max(0, _radius.Value), Math.Min(width, height) / 2); // the bottom corners
+        var (shrink, pop, detach) = DotHide(ref width, ref height, ref radius);
+        var attach = Math.Clamp(_attach.Value, 0, 1) * (1 - detach);
+        var ear = EarCompact + (EarOpen - EarCompact) * Math.Clamp(_blend.Value, 0, 1);
+        var top = NotchGeometry.TopAt(attach);
+        ApplyWashFrame(); // first: it shows or hides the wash layer, which then gets this frame's outline
+
+        // One outline for every layer of the container. The element spans the window's top down to the bottom of the
+        // shape; the ears draw past its sides.
+        var shape = NotchGeometry.Build(width, height, radius, attach, ear);
+        foreach (var layer in (ReadOnlySpan<NotchLayer>)[Pill, PillTint, PillTexture, PillSheen])
         {
-            if (overlay.Visibility != Visibility.Visible) continue;
-            overlay.Width = width;
-            overlay.Height = height;
-            overlay.CornerRadius = new CornerRadius(radius);
+            if (layer.Visibility != Visibility.Visible) continue;
+            layer.Width = width;
+            layer.Height = top + height;
+            if (layer == PillSheen)
+            {
+                layer.SetShape(shape, NotchGeometry.BuildRim(width, height, radius, attach, ear),
+                    NotchGeometry.BuildTop(width, height, radius, attach, ear), 1 - attach);
+            }
+            else
+            {
+                layer.SetShape(shape);
+            }
         }
 
-        // Squash & stretch: the container stretches along the way it's growing, by how fast it grows (strain rate).
-        // Only the container: the content is clipped to the stretched shape but keeps its own proportions.
+        // Squash & stretch: the container stretches along the way it's growing, by how fast it grows (strain rate),
+        // about the top edge so an attached notch stays on the screen edge. Only the container: the content is
+        // clipped to the stretched shape but keeps its own proportions.
         var (sx, sy) = Motion.SquashStretch ? Squash(width, height) : (1.0, 1.0);
         PillSquash.ScaleX = sx;
         PillSquash.ScaleY = sy;
         var shapeW = width * sx;
         var shapeH = height * sy;
         var shapeR = radius * Math.Min(sx, sy);
+        var shapeTop = top * sy;
+        ContentDrop.Y = shapeTop;
 
         // Parallax & tilt: the capsule moves a little, the content more and skewed, the sheen follows the light.
         var tx = _tiltX.Value;
@@ -59,18 +76,20 @@ public partial class IslandWindow
         _shown?.Blend(_blend.Value, _blend.IsSettled);
         ApplyMorph();
 
-        // Content sits centred above the capsule; clip it (and the morph ghost) to the container's current shape.
-        Host.Clip = CapsuleClip(double.IsNaN(Host.Width) ? shapeW : Host.Width, shapeW, shapeH, shapeR);
-        if (Ghost.Visibility == Visibility.Visible) Ghost.Clip = CapsuleClip(Ghost.Width, shapeW, shapeH, shapeR);
+        // Content sits centred under the capsule's top edge; clip it (and the morph ghost) to the body's current
+        // shape, without the ears.
+        var body = NotchGeometry.BuildBody(shapeW, shapeH, shapeR, attach);
+        Host.Clip = CapsuleClip(body, double.IsNaN(Host.Width) ? shapeW : Host.Width, shapeW, top);
+        if (Ghost.Visibility == Visibility.Visible) Ghost.Clip = CapsuleClip(body, Ghost.Width, shapeW, top);
 
-        LayoutBubble(shapeW, shapeH, shapeR);
+        LayoutBubble(shapeW, shapeH, shapeR, shapeTop, attach);
         if (shrink > 0) // the bubble melts away while the capsule shrinks
         {
             var keep = 1 - SmoothStep(Math.Clamp(shrink * 2, 0, 1));
             Bubble.Opacity *= keep;
             Bridge.Opacity *= keep;
         }
-        LayoutDot(height, pop);
+        LayoutDot(top, height, pop);
     }
 
     /// <summary>0..1 → 0..1 with zero slope at both ends, so shape changes ease in and out instead of starting hard.</summary>
@@ -83,9 +102,15 @@ public partial class IslandWindow
         return (1 + strain * 0.5, 1 - strain);
     }
 
-    private Geometry CapsuleClip(double layerWidth, double width, double height, double radius)
+    /// <summary>
+    /// <paramref name="body"/> (top edge at <paramref name="top"/>) moved into a content layer's coordinates: centred
+    /// on a layer <paramref name="layerWidth"/> wide whose top is the body's top, plus the container's parallax.
+    /// </summary>
+    private Geometry CapsuleClip(Geometry body, double layerWidth, double width, double top)
     {
         var offsetX = (layerWidth - width) / 2 + PillParallax.X;
-        return new RectangleGeometry(new Rect(offsetX, PillParallax.Y, width, height), radius, radius);
+        var clip = new GeometryGroup { Children = { body }, Transform = new TranslateTransform(offsetX, PillParallax.Y - top) };
+        clip.Freeze();
+        return clip;
     }
 }

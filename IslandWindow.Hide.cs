@@ -10,37 +10,44 @@ public partial class IslandWindow
     /// <summary>Diameter of the dot the island shrinks into before it pops away.</summary>
     private const double DotSize = 10;
 
-    /// <summary>Share of the hide spent shrinking into the dot; the rest is the dot popping away.</summary>
+    /// <summary>Share of the hide spent letting go of the screen edge (the notch turns back into a capsule).</summary>
+    private const double DetachEnd = 0.2;
+
+    /// <summary>Share of the hide spent detaching and then shrinking into the dot; the rest is the dot popping away.</summary>
     private const double DotShrinkEnd = 0.8;
 
     /// <summary>
-    /// Hiding (<see cref="_tuck"/> 0 → 1): the capsule springs smaller and rounder toward its own centre until it's a
-    /// dot. Showing grows it back out of the dot; with a bouncy spring it swells a little past its size and settles.
-    /// Adjusts the capsule's shape in place and returns how far it has shrunk and how far the dot has popped (0..1).
+    /// Hiding (<see cref="_tuck"/> 0 → 1): an attached notch first lets go of the screen edge, then the capsule
+    /// springs smaller and rounder toward its own centre until it's a dot. Showing grows it back out of the dot (with a
+    /// bouncy spring it swells a little past its size and settles) and docks again last. Adjusts the capsule's shape
+    /// in place and returns how far it has shrunk, how far the dot has popped and how far it has detached (0..1).
     /// </summary>
-    private (double Shrink, double Pop) DotHide(ref double width, ref double height, ref double radius)
+    private (double Shrink, double Pop, double Detach) DotHide(ref double width, ref double height, ref double radius)
     {
         var t = _tuck.Value;
         if (Math.Abs(t) < 0.0005)
         {
             TuckShift.Y = 0;
-            return (0, 0);
+            return (0, 0, 0);
         }
 
-        var shrink = Math.Clamp(t / DotShrinkEnd, -0.08, 1); // below 0: the show's overshoot, a touch bigger
+        var detach = SmoothStep(Math.Clamp(t / DetachEnd, 0, 1));
+        var shrink = t < 0
+            ? Math.Max(t / DotShrinkEnd, -0.08) // the show's overshoot, a touch bigger
+            : Math.Clamp((t - DetachEnd) / (DotShrinkEnd - DetachEnd), 0, 1);
         var fullHeight = height;
         width = Math.Max(0, width + (DotSize - width) * shrink);
         height = Math.Max(0, height + (DotSize - height) * shrink);
         radius = Math.Min(radius + (DotSize / 2 - radius) * Math.Max(shrink, 0), Math.Min(width, height) / 2);
         TuckShift.Y = (fullHeight - height) / 2; // shrink toward the centre, not the top
-        return (shrink, SmoothStep(Math.Clamp((t - DotShrinkEnd) / (1 - DotShrinkEnd), 0, 1)));
+        return (shrink, SmoothStep(Math.Clamp((t - DotShrinkEnd) / (1 - DotShrinkEnd), 0, 1)), detach);
     }
 
     /// <summary>The dot pops away: it scales to nothing about its own centre. Fully gone, the island is click-through.</summary>
-    private void LayoutDot(double height, double pop)
+    private void LayoutDot(double top, double height, double pop)
     {
         TuckScale.CenterX = MainShift.X;
-        TuckScale.CenterY = height / 2;
+        TuckScale.CenterY = top + height / 2;
         TuckScale.ScaleX = TuckScale.ScaleY = 1 - pop;
         if (_hidden && _tuck.Target >= 1 && _tuck.IsSettled) Root.Opacity = 0;
     }
@@ -100,6 +107,7 @@ public partial class IslandWindow
         {
             NativeMethods.BringToTop(_hwnd); // break through over a fullscreen app right away
         }
+        RetargetAttach();
         if (changed) HiddenChanged?.Invoke(hide);
     }
 }

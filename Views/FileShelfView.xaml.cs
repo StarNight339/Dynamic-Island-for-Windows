@@ -15,7 +15,8 @@ namespace DynamicIsland.Views;
 /// </summary>
 public partial class FileShelfView : IslandView
 {
-    private const double TileWidth = 88;
+    // Three tiles across the large (520) island: 3 × 152 + 2 × 10 = 520 − PadExpanded.
+    private const double TileWidth = 152, TileHeight = 92, TileGap = 10;
 
     private readonly Dictionary<string, ImageSource?> _icons = new(StringComparer.OrdinalIgnoreCase);
     private readonly DispatcherTimer _statusTimer = new() { Interval = TimeSpan.FromSeconds(2) };
@@ -33,9 +34,13 @@ public partial class FileShelfView : IslandView
     /// <summary>A drag out of the shelf ended (dropped somewhere or cancelled).</summary>
     public event Action? DragOutFinished;
 
-    public override Size CompactSize => new(300, 36);
-    public override Size ExpandedSize => new(520, 196);
-    public override BubbleInfo Bubble => new("", (Brush)FindResource("AccentOrange"));
+    public override Size CompactSize => new(CompactWidth, CompactHeight);
+
+    // PadExpanded 16 + header 28 + 14 + tiles 92 + 20.
+    public override Size ExpandedSize => new(LargeWidth, 170);
+
+    public override Color? Accent => ThemeColour("AccentShelf");
+    public override BubbleInfo Bubble => new("\uE8A5", (Brush)FindResource("AccentShelf"));
     protected override FrameworkElement CompactPart => CompactRoot;
     protected override FrameworkElement ExpandedPart => ExpandedRoot;
 
@@ -61,8 +66,9 @@ public partial class FileShelfView : IslandView
         Tiles.Children.Clear();
         foreach (var path in items) Tiles.Children.Add(CreateTile(path));
 
-        CompactCount.Text = CountLabel(items.Count);
-        CompactName.Text = items.Count > 0 ? DisplayName(items[0]) : "";
+        CompactCount.Text = items.Count == 0 ? "The shelf is empty" : CountLabel(items.Count) + " on the shelf";
+        CompactBadge.Visibility = items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        CompactBadgeText.Text = items.Count > 99 ? "99+" : items.Count.ToString();
         if (!_statusTimer.IsEnabled) StatusText.Text = CountLabel(items.Count);
         HeaderActions.Visibility = items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         UpdateDropZone();
@@ -88,6 +94,7 @@ public partial class FileShelfView : IslandView
     {
         var show = _dropHint || _items.Count == 0;
         DropZone.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        // Over the tiles while dragging in: an opaque veil so the hint reads; on an empty shelf just a faint tile.
         var baseColor = (TryFindResource("SurfaceBase") as SolidColorBrush)?.Color ?? Color.FromRgb(0x1C, 0x1C, 0x1E);
         DropZone.Background = new SolidColorBrush(Color.FromArgb((byte)(_items.Count == 0 && !_dropHint ? 0x14 : 0xD8), baseColor.R, baseColor.G, baseColor.B));
         DropZoneText.Text = _dropHint ? "Drop to add to the shelf" : "Drop files here";
@@ -101,64 +108,81 @@ public partial class FileShelfView : IslandView
         return string.IsNullOrEmpty(name) ? path : name; // drive roots have no file name
     }
 
+    /// <summary>"19.3 MB", "412 KB", "3 KB"; folders say so.</summary>
+    internal static string FormatSize(long bytes) => bytes switch
+    {
+        < 1024 => $"{bytes} B",
+        < 1024 * 1024 => $"{Math.Max(1, Math.Round(bytes / 1024.0)):0} KB",
+        < 1024L * 1024 * 1024 => $"{bytes / (1024.0 * 1024):0.#} MB",
+        _ => $"{bytes / (1024.0 * 1024 * 1024):0.#} GB",
+    };
+
+    private static string SizeLabel(string path)
+    {
+        try
+        {
+            if (Directory.Exists(path)) return "Folder";
+            var file = new FileInfo(path);
+            return file.Exists ? FormatSize(file.Length) : "Missing";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return "";
+        }
+    }
+
+    /// <summary>A tile on a soft wash of the shelf colour: icon, name, size; the actions appear top-right on hover.</summary>
     private FrameworkElement CreateTile(string path)
     {
         if (!_icons.TryGetValue(path, out var icon)) _icons[path] = icon = FileActions.GetIcon(path);
 
         FrameworkElement picture = icon is null
-            ? Glyph(Directory.Exists(path) ? "" : "", 30)
-            : new Image { Source = icon, Stretch = Stretch.Uniform, MaxWidth = 52, MaxHeight = 48 };
-        picture.HorizontalAlignment = HorizontalAlignment.Center;
-        picture.VerticalAlignment = VerticalAlignment.Center;
+            ? Glyph(Directory.Exists(path) ? "\uE8B7" : "\uE8A5", 26)
+            : new Image { Source = icon, Stretch = Stretch.Uniform, Width = 28, Height = 28 };
+        picture.HorizontalAlignment = HorizontalAlignment.Left;
+        picture.VerticalAlignment = VerticalAlignment.Top;
+        if (icon is null) picture.SetResourceReference(TextBlock.ForegroundProperty, "AccentActive");
         RenderOptions.SetBitmapScalingMode(picture, BitmapScalingMode.HighQuality);
 
-        var name = new TextBlock
-        {
-            Text = DisplayName(path),
-            FontSize = 11,
-            TextAlignment = TextAlignment.Center,
-            TextWrapping = TextWrapping.Wrap,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            MaxHeight = 30,
-            Margin = new Thickness(4, 4, 4, 0),
-        };
+        var name = new TextBlock { Text = DisplayName(path), TextWrapping = TextWrapping.NoWrap, Margin = new Thickness(0, 8, 0, 0) };
+        name.SetResourceReference(StyleProperty, "Text.BodyStrong");
+        var size = new TextBlock { Text = SizeLabel(path) };
+        size.SetResourceReference(TextBlock.FontSizeProperty, "FontCaption");
+        size.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
 
         var actions = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            HorizontalAlignment = HorizontalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Top,
             Opacity = 0,
-            Margin = new Thickness(0, 4, 0, 0),
+            Margin = new Thickness(0, -4, -4, 0),
             Children =
             {
-                ActionButton("", "Copy file", () => CopyRequested?.Invoke([path])),
-                ActionButton("", "Copy path", () => CopyPathRequested?.Invoke([path])),
-                ActionButton("", "Show in folder", () => RevealRequested?.Invoke(path)),
-                ActionButton("", "Remove from shelf", () => RemoveRequested?.Invoke(path)),
+                ActionButton("\uE8C8", "Copy file", () => CopyRequested?.Invoke([path])),
+                ActionButton("\uE71B", "Copy path", () => CopyPathRequested?.Invoke([path])),
+                ActionButton("\uE838", "Show in folder", () => RevealRequested?.Invoke(path)),
+                ActionButton("\uE711", "Remove from shelf", () => RemoveRequested?.Invoke(path)),
             },
         };
 
-        var layout = new Grid();
-        layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(52) });
-        layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        Grid.SetRow(name, 1);
-        Grid.SetRow(actions, 2);
-        layout.Children.Add(picture);
-        layout.Children.Add(name);
-        layout.Children.Add(actions);
+        var layout = new Grid
+        {
+            Children = { new StackPanel { Children = { picture, name, size } }, actions },
+        };
 
         var tile = new Border
         {
             Width = TileWidth,
-            Margin = new Thickness(0, 0, 8, 0),
-            Padding = new Thickness(2, 8, 2, 6),
-            CornerRadius = new CornerRadius(14),
+            Height = TileHeight,
+            Margin = new Thickness(0, 0, TileGap, 0),
+            Padding = new Thickness(12),
             Cursor = Cursors.Hand,
             ToolTip = path,
             Child = layout,
         };
-        tile.SetResourceReference(Border.BackgroundProperty, "SurfaceSubtle");
+        tile.SetResourceReference(Border.CornerRadiusProperty, "RadiusM");
+        tile.SetResourceReference(Border.BackgroundProperty, "AccentActiveSoft");
         ToolTipService.SetInitialShowDelay(tile, 700);
 
         tile.MouseEnter += (_, _) =>
@@ -168,7 +192,7 @@ public partial class FileShelfView : IslandView
         };
         tile.MouseLeave += (_, _) =>
         {
-            tile.SetResourceReference(Border.BackgroundProperty, "SurfaceSubtle");
+            tile.SetResourceReference(Border.BackgroundProperty, "AccentActiveSoft");
             actions.BeginAnimation(OpacityProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(160)));
             _pressAt = null;
         };
@@ -198,7 +222,7 @@ public partial class FileShelfView : IslandView
                 return;
             }
             DragDrop.DoDragDrop(tile, FileActions.CreateDragData([path]), DragDropEffects.Copy | DragDropEffects.Link);
-            tile.SetResourceReference(Border.BackgroundProperty, "SurfaceSubtle");
+            tile.SetResourceReference(Border.BackgroundProperty, "AccentActiveSoft");
             actions.Opacity = 0;
             DragOutFinished?.Invoke();
         };
@@ -214,7 +238,7 @@ public partial class FileShelfView : IslandView
 
     private static Button ActionButton(string glyph, string tip, Action run)
     {
-        var button = new Button { Content = glyph, ToolTip = tip, Width = 20, Height = 20, FontSize = 11 };
+        var button = new Button { Content = glyph, ToolTip = tip, Width = 22, Height = 22, FontSize = 11 };
         button.SetResourceReference(StyleProperty, "IslandButton");
         button.Click += (_, e) =>
         {

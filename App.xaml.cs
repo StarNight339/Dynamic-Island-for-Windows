@@ -50,7 +50,7 @@ public partial class App : Application
         var window = new IslandWindow(activities, clock, settings);
         _ = new ThemeManager(window, settings); // applies the saved theme now and on every change
 
-        var timer = new ClockTimerProvider(activities, notifier, clock, settings);
+        var timer = new ClockTimerProvider(activities, notifier, settings);
         var claude = new ClaudeProvider(activities, notifier, settings);
         var shelf = new FileShelfProvider(activities, window, settings);
         var downloads = _downloads = new DownloadProvider(activities, Dispatcher, settings, shelf.Shelf);

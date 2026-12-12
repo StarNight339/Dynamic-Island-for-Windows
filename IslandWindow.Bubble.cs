@@ -40,6 +40,7 @@ public partial class IslandWindow
             BubbleArt.Fill = new ImageBrush(info.Image) { Stretch = Stretch.UniformToFill };
             BubbleArt.Visibility = Visibility.Visible;
             BubbleIcon.Visibility = Visibility.Collapsed;
+            WashBubble(_bubbleView.Accent);
             return;
         }
         BubbleArt.Visibility = Visibility.Collapsed;
@@ -56,35 +57,43 @@ public partial class IslandWindow
             BubbleIcon.FontFamily = new FontFamily("Segoe UI Symbol");
         }
         BubbleIcon.Foreground = info.Accent;
+        WashBubble(_bubbleView.Accent);
     }
 
-    /// <summary>Places the bubble and the gooey neck for the current split amount; returns the capsule's sideways shift.</summary>
-    private double LayoutBubble(double pillWidth, double pillHeight, double pillRadius)
+    /// <summary>
+    /// Places the bubble and the gooey neck for the current split amount, and shifts the capsule sideways so the pair
+    /// stays centred. The bubble hangs from the top edge beside the capsule (a few px down once attached, clear of
+    /// the ear); the neck joins it to the capsule's rounded bottom-right corner.
+    /// </summary>
+    private void LayoutBubble(double pillWidth, double pillHeight, double pillRadius, double pillTop, double attach)
     {
         var split = _split.Value; // may overshoot past 1 with a bouncy spring
         var d = _bubbleSize;
-        var shift = -(BubbleGap + d) / 2 * split; // keep capsule + bubble centred as a pair
+        var gap = BubbleGap + EarCompact * attach; // attached, the ear takes up part of the gap
+        var shift = -(gap + d) / 2 * split; // keep capsule + bubble centred as a pair
         MainShift.X = shift;
 
         if (split < 0.01)
         {
             Bubble.Visibility = Bridge.Visibility = Visibility.Collapsed;
-            return shift;
+            return;
         }
         Bubble.Visibility = Visibility.Visible;
 
         // Merged, the bubble hides under the capsule's right end; split, it sits a gap to its right.
         var pillRight = shift + pillWidth / 2;
-        var centre = pillRight - d / 2 + (BubbleGap + d) * split;
+        var centre = pillRight - d / 2 + (gap + d) * split;
         var scale = Math.Clamp(0.5 + 0.5 * split, 0.5, 1.1);
+        var bubbleTop = pillTop + BubbleDrop * attach;
         BubbleShift.X = centre;
+        BubbleShift.Y = bubbleTop;
         BubbleScale.ScaleX = BubbleScale.ScaleY = scale;
         Bubble.Opacity = Bridge.Opacity = Math.Clamp(split * 3, 0, 1);
 
-        // Metaball between the capsule's round right end and the bubble.
+        // Metaball between the capsule's rounded bottom-right corner and the bubble.
         var r1 = Math.Min(pillRadius, pillHeight / 2);
-        DrawBridge(new Point(pillRight - r1, pillHeight / 2), r1, new Point(centre, d / 2), d / 2 * scale);
-        return shift;
+        DrawBridge(new Point(pillRight - r1, pillTop + pillHeight - r1), r1, new Point(centre, bubbleTop + d / 2),
+            d / 2 * scale);
     }
 
     /// <summary>
