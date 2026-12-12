@@ -58,7 +58,7 @@ public partial class StatusView : IslandView
         OnBubbleChanged();
     }
 
-    /// <summary>The state colour <paramref name="accent"/> stands for, or null when it's a neutral (text) brush.</summary>
+    /// <summary>The state colour <paramref name="accent"/> stands for, or null for any other brush.</summary>
     private Color? WashFor(Brush accent)
     {
         if (accent is not SolidColorBrush { Color: var colour }) return null;

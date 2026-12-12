@@ -98,7 +98,7 @@
                 </local:NotchLayer>
 
                 <!-- The content hangs from the notch's top edge (ContentDrop follows it down to the floating gap). -->
-                <Grid x:Name="ContentLayer" VerticalAlignment="Top">
+                <Grid VerticalAlignment="Top">
                     <Grid.RenderTransform>
                         <TranslateTransform x:Name="ContentDrop" />
                     </Grid.RenderTransform>
