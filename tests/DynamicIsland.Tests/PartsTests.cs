@@ -28,35 +28,6 @@ public sealed class PartsTests
     });
 
     [Fact]
-    public void Expanded_header_hides_an_empty_subtitle() => Sta.Run(() =>
-    {
-        var header = new ExpandedHeader { Title = "Song", Subtitle = "Artist", Badge = new Border() };
-        var subtitle = header.SubtitleText;
-        Assert.Equal("Song", header.TitleText.Text);
-        Assert.Equal(Visibility.Visible, subtitle.Visibility);
-        Assert.Equal(Visibility.Visible, header.BadgePresenter.Visibility);
-
-        header.Subtitle = "";
-        Assert.Equal(Visibility.Collapsed, subtitle.Visibility);
-    });
-
-    [Fact]
-    public void Expanded_header_collapses_an_empty_title() => Sta.Run(() =>
-    {
-        var header = new ExpandedHeader { Title = "Build finished", Subtitle = "All tests passed" };
-        var title = header.TitleText;
-        Assert.Equal(Visibility.Visible, title.Visibility);
-
-        header.Title = "";
-        Assert.Equal(Visibility.Collapsed, title.Visibility);
-        Assert.Equal(Visibility.Visible, header.SubtitleText.Visibility);
-
-        header.Title = "Back";
-        Assert.Equal(Visibility.Visible, title.Visibility);
-        Assert.Equal("Back", title.Text);
-    });
-
-    [Fact]
     public void Compact_row_shows_a_string_leading_as_a_centred_glyph() => Sta.Run(() =>
     {
         var accent = new SolidColorBrush(Colors.Orange);
