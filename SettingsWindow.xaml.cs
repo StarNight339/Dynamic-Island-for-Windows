@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -10,9 +11,10 @@ using DynamicIsland.Core.Settings;
 namespace DynamicIsland;
 
 /// <summary>
-/// Sidebar of settings pages. Each page renders its sections' <see cref="SettingItem"/>s: one section as plain rows,
-/// several as groups under their own headers (on the Activities page folded to the header and its main switch).
-/// Rows marked advanced only show with "Show advanced" on.
+/// Sidebar of settings pages, each with a coloured icon tile. A page renders its sections' <see cref="SettingItem"/>s
+/// as cards of rows under small caps captions (the section's title, or the rows' <see cref="SettingItem.Group"/>).
+/// On the Activities page each section is one card, folded to its header and main switch. Rows marked advanced
+/// only show with "Show advanced" on.
 /// </summary>
 public partial class SettingsWindow : Window
 {
@@ -21,9 +23,40 @@ public partial class SettingsWindow : Window
     /// <summary>Groups the user unfolded, kept while the app runs.</summary>
     private static readonly HashSet<string> Unfolded = [];
 
+    // Tile colours: the pages' (Panels.dc.html) and, on the Activities page, each activity's own accent.
+    private static readonly Color TileGrey = Color.FromRgb(0x63, 0x63, 0x66);
+
+    private static readonly Dictionary<string, string> PageTiles = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Appearance"] = "AccentMediaDefault",
+        ["Activities"] = "AccentOrange",
+        ["About"] = "AccentInfo",
+    };
+
+    private static readonly Dictionary<string, string> SectionTiles = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Media"] = "AccentMediaDefault",
+        ["Timer"] = "AccentTimer",
+        ["Claude Code"] = "AccentClaude",
+        ["File shelf"] = "AccentShelf",
+        ["Downloads"] = "AccentProgress",
+        ["Battery"] = "AccentGreen",
+        ["Volume"] = "AccentInfo",
+    };
+
+    private static readonly Brush CardBackground = Frozen(Color.FromRgb(0x1C, 0x1C, 0x1F));
+    private static readonly Brush SeparatorBrush = Frozen(Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF));
+
     private readonly SettingsStore _store;
     private List<SettingItem> _items = [];
     private bool _loading;
+
+    /// <summary>A sidebar entry: the page plus its tile.</summary>
+    private sealed record NavEntry(SettingsPage Page, Brush Tile, Brush Glyph)
+    {
+        public string Title => Page.Title;
+        public string Icon => Page.Icon;
+    }
 
     public SettingsWindow(SettingsRegistry registry, SettingsStore store)
     {
@@ -32,7 +65,11 @@ public partial class SettingsWindow : Window
         _loading = true;
         AdvancedToggle.IsChecked = store.Get<GeneralSettings>().ShowAdvanced;
         _loading = false;
-        Nav.ItemsSource = registry.Pages;
+        Nav.ItemsSource = registry.Pages.Select(p =>
+        {
+            var tile = TileColour(PageTiles, p.Title);
+            return new NavEntry(p, Frozen(tile), GlyphBrush(tile));
+        }).ToList();
         Nav.SelectedIndex = Math.Clamp(_lastPage, 0, registry.Pages.Count - 1);
 
         // A setting may change elsewhere (island, tray) while this page is open.
@@ -43,12 +80,8 @@ public partial class SettingsWindow : Window
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
-        var hwnd = new WindowInteropHelper(this).Handle;
-        if (NativeMethods.ApplyDarkMica(hwnd))
-        {
-            Background = Brushes.Transparent;
-            HwndSource.FromHwnd(hwnd)!.CompositionTarget.BackgroundColor = Colors.Transparent;
-        }
+        // Dark title bar. The window paints its own solid surfaces, so a Mica backdrop (if any) stays hidden.
+        NativeMethods.ApplyDarkMica(new WindowInteropHelper(this).Handle);
     }
 
     private void OnStoreChanged(string _)
@@ -68,79 +101,106 @@ public partial class SettingsWindow : Window
 
     private void Nav_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (Nav.SelectedItem is not SettingsPage) return;
+        if (Nav.SelectedItem is not NavEntry) return;
         _lastPage = Nav.SelectedIndex;
         BuildPage(animate: true);
     }
 
     private void BuildPage(bool animate)
     {
-        if (Nav.SelectedItem is not SettingsPage page) return;
+        if (Nav.SelectedItem is not NavEntry { Page: var page }) return;
         PageTitle.Text = page.Title;
         Page.Children.Clear();
         _items = [];
 
-        var groups = new List<(ISettingsSection Section, List<SettingItem> Visible)>();
         foreach (var section in page.Sections)
         {
             var items = section.Build().ToList();
             _items.AddRange(items);
             var visible = items.Where(i => ShowAdvanced || !i.IsAdvanced).ToList();
-            if (visible.Count > 0) groups.Add((section, visible)); // e.g. the local API is all advanced
-        }
+            if (visible.Count == 0) continue; // e.g. the local API is all advanced
 
-        // A lone group (General without the advanced API) needs no heading repeating the page title.
-        if (groups.Count == 1 && !page.Collapsible)
-            foreach (var item in groups[0].Visible) Page.Children.Add(CreateCard(item));
-        else
-            foreach (var (section, visible) in groups) Page.Children.Add(CreateGroup(section, visible, page.Collapsible));
+            if (page.Collapsible)
+            {
+                Page.Children.Add(CreateFoldingCard(section, visible));
+                continue;
+            }
+
+            // Consecutive rows of the same group share a card; a preview stands on its own above them.
+            var i = 0;
+            while (i < visible.Count)
+            {
+                if (visible[i].Standalone)
+                {
+                    var preview = visible[i++].CreateEditor();
+                    Page.Children.Add(preview);
+                    continue;
+                }
+                var caption = visible[i].Group ?? section.Title;
+                var rows = new List<SettingItem>();
+                while (i < visible.Count && !visible[i].Standalone && (visible[i].Group ?? section.Title) == caption)
+                    rows.Add(visible[i++]);
+                // A caption repeating the page title (General, About) says nothing.
+                Page.Children.Add(CreateGroup(string.Equals(caption, page.Title, StringComparison.OrdinalIgnoreCase) ? null : caption, rows));
+            }
+        }
         if (animate) AnimatePageIn();
     }
 
+    /// <summary>An uppercase caption over a card of rows, separated by hairlines.</summary>
+    private static FrameworkElement CreateGroup(string? caption, List<SettingItem> rows)
+    {
+        var group = new StackPanel { Margin = new Thickness(0, 0, 0, 20) };
+        if (caption is not null)
+        {
+            var text = new TextBlock { Text = caption.ToUpperInvariant(), Opacity = 0.55, Margin = new Thickness(18, 0, 0, 8) };
+            text.SetResourceReference(StyleProperty, "Text.Caption");
+            group.Children.Add(text);
+        }
+
+        var list = new StackPanel();
+        foreach (var item in rows)
+        {
+            if (list.Children.Count > 0) list.Children.Add(Separator());
+            list.Children.Add(CreateRow(item));
+        }
+        group.Children.Add(Card(list));
+        return group;
+    }
+
     /// <summary>
-    /// A section on a multi-section page: a header (icon, title and, if it has one, its main switch) over its rows.
-    /// On a collapsible page the rows fold away behind a chevron, so the page reads as a short list of switches.
+    /// A section on the Activities page: one card whose header (tile, title, description, main switch, chevron)
+    /// folds the rest of its rows away, so the page reads as a short list of switches.
     /// </summary>
-    private FrameworkElement CreateGroup(ISettingsSection section, List<SettingItem> visible, bool collapsible)
+    private FrameworkElement CreateFoldingCard(ISettingsSection section, List<SettingItem> visible)
     {
         var primary = visible.OfType<ToggleItem>().FirstOrDefault(t => t.IsPrimary);
         var rest = visible.Where(i => !ReferenceEquals(i, primary)).ToList();
-        var group = new StackPanel { Margin = new Thickness(0, 0, 0, collapsible ? 4 : 18) };
 
-        if (!collapsible)
+        var body = new StackPanel();
+        foreach (var item in rest)
         {
-            group.Children.Add(new TextBlock
-            {
-                Text = section.Title,
-                FontSize = 15,
-                FontWeight = FontWeights.SemiBold,
-                Margin = new Thickness(2, 0, 0, 8),
-            });
-            if (primary is not null) group.Children.Add(CreateCard(primary));
-            foreach (var item in rest) group.Children.Add(CreateCard(item));
-            return group;
+            body.Children.Add(Separator());
+            body.Children.Add(CreateRow(item));
         }
-
-        var body = new StackPanel { Margin = new Thickness(28, 4, 0, 6) };
-        foreach (var item in rest) body.Children.Add(CreateCard(item));
         var open = Unfolded.Contains(section.Title);
         body.Visibility = open && rest.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
-        var icon = new TextBlock { Text = section.Icon, FontSize = 18, Width = 28, VerticalAlignment = VerticalAlignment.Center };
-        icon.SetResourceReference(StyleProperty, "Icon");
-        var titles = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        titles.Children.Add(new TextBlock { Text = section.Title, FontSize = 14 });
-        if (primary?.Description is { Length: > 0 } description)
+        var tileColour = TileColour(SectionTiles, section.Title);
+        var glyph = new TextBlock { Text = section.Icon, HorizontalAlignment = HorizontalAlignment.Center, Foreground = GlyphBrush(tileColour) };
+        glyph.SetResourceReference(StyleProperty, "Icon");
+        glyph.SetResourceReference(TextBlock.FontSizeProperty, "FontBody");
+        var tile = new Border
         {
-            titles.Children.Add(new TextBlock
-            {
-                Text = description,
-                FontSize = 12,
-                Margin = new Thickness(0, 2, 0, 0),
-                TextWrapping = TextWrapping.Wrap,
-                Foreground = (Brush)Application.Current.FindResource("TextSecondary"),
-            });
-        }
+            Width = 28,
+            Height = 28,
+            CornerRadius = new CornerRadius(8),
+            Margin = new Thickness(0, 0, 14, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Background = Frozen(tileColour),
+            Child = glyph,
+        };
+        var titles = Titles(section.Title, primary?.Description);
 
         var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         if (primary is not null)
@@ -152,22 +212,22 @@ public partial class SettingsWindow : Window
         var chevron = new TextBlock
         {
             Text = open ? "" : "", // up / down
-            FontSize = 12,
             Margin = new Thickness(16, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
-            Foreground = (Brush)Application.Current.FindResource("TextSecondary"),
             Visibility = rest.Count > 0 ? Visibility.Visible : Visibility.Hidden,
         };
         chevron.SetResourceReference(StyleProperty, "Icon");
+        chevron.SetResourceReference(TextBlock.FontSizeProperty, "FontCaption");
+        chevron.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
         right.Children.Add(chevron);
 
         var row = new DockPanel();
-        DockPanel.SetDock(icon, Dock.Left);
+        DockPanel.SetDock(tile, Dock.Left);
         DockPanel.SetDock(right, Dock.Right);
-        row.Children.Add(icon);
+        row.Children.Add(tile);
         row.Children.Add(right);
         row.Children.Add(titles);
-        var header = Card(row);
+        var header = Row(row);
         if (rest.Count > 0)
         {
             header.Cursor = Cursors.Hand;
@@ -183,9 +243,9 @@ public partial class SettingsWindow : Window
             };
         }
 
-        group.Children.Add(header);
-        group.Children.Add(body);
-        return group;
+        var card = Card(new StackPanel { Children = { header, body } });
+        card.Margin = new Thickness(0, 0, 0, 12);
+        return card;
     }
 
     private static bool IsInside<T>(DependencyObject d) where T : DependencyObject
@@ -195,22 +255,10 @@ public partial class SettingsWindow : Window
         return false;
     }
 
-    private static Border CreateCard(SettingItem item)
+    /// <summary>A label (and description) with the item's editor on the right, or below it for wide editors.</summary>
+    private static Border CreateRow(SettingItem item)
     {
-        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(new TextBlock { Text = item.Label, FontSize = 14 });
-        if (!string.IsNullOrEmpty(item.Description))
-        {
-            text.Children.Add(new TextBlock
-            {
-                Text = item.Description,
-                FontSize = 12,
-                Margin = new Thickness(0, 2, 0, 0),
-                TextWrapping = TextWrapping.Wrap,
-                Foreground = (Brush)Application.Current.FindResource("TextSecondary"),
-            });
-        }
-
+        var text = Titles(item.Label, item.Description);
         var editor = item.CreateEditor();
         var grid = new Grid
         {
@@ -231,20 +279,69 @@ public partial class SettingsWindow : Window
             Grid.SetColumn(editor, 1);
         }
         grid.Children.Add(editor);
-        return Card(grid);
+
+        var row = Row(grid);
+        // Greyed out (and inert) while its condition is off, e.g. colour strength without activity colours.
+        row.SetBinding(IsEnabledProperty, new Binding(nameof(SettingItem.IsEnabled)) { Source = item, Mode = BindingMode.OneWay });
+        return row;
     }
 
-    private static Border Card(UIElement child) => new()
+    private static StackPanel Titles(string title, string? description)
+    {
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        var label = new TextBlock { Text = title };
+        label.SetResourceReference(StyleProperty, "Text.BodyStrong");
+        text.Children.Add(label);
+        if (!string.IsNullOrEmpty(description))
+        {
+            var line = new TextBlock { Text = description, Margin = new Thickness(0, 2, 0, 0), TextWrapping = TextWrapping.Wrap };
+            line.SetResourceReference(StyleProperty, "Text.Body");
+            line.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
+            text.Children.Add(line);
+        }
+        return text;
+    }
+
+    private static readonly Style RowStyle = CreateRowStyle();
+
+    private static Style CreateRowStyle()
+    {
+        var style = new Style(typeof(Border));
+        style.Triggers.Add(new Trigger { Property = IsEnabledProperty, Value = false, Setters = { new Setter(OpacityProperty, 0.45) } });
+        style.Seal();
+        return style;
+    }
+
+    private static Border Row(UIElement child) => new()
     {
         Child = child,
-        MinHeight = 64,
-        Padding = new Thickness(18, 12, 18, 12),
-        Margin = new Thickness(0, 0, 0, 4),
-        CornerRadius = new CornerRadius(8),
-        Background = new SolidColorBrush(Color.FromArgb(0x0D, 0xFF, 0xFF, 0xFF)),
-        BorderBrush = new SolidColorBrush(Color.FromArgb(0x12, 0xFF, 0xFF, 0xFF)),
-        BorderThickness = new Thickness(1),
+        MinHeight = 44,
+        Padding = new Thickness(18, 14, 18, 14),
+        Background = Brushes.Transparent, // the whole row is hit-testable (folding headers)
+        Style = RowStyle,
     };
+
+    private static Border Separator() => new() { Height = 1, Margin = new Thickness(18, 0, 0, 0), Background = SeparatorBrush };
+
+    private static Border Card(UIElement child)
+    {
+        var card = new Border { Child = child, Background = CardBackground };
+        card.SetResourceReference(Border.CornerRadiusProperty, "RadiusL");
+        return card;
+    }
+
+    private static Color TileColour(Dictionary<string, string> tiles, string title) =>
+        tiles.TryGetValue(title, out var key) && Application.Current?.TryFindResource(key) is SolidColorBrush b ? b.Color : TileGrey;
+
+    /// <summary>White glyphs, or dark ones on a light tile (the shelf's yellow).</summary>
+    private static Brush GlyphBrush(Color tile) => ThemeManager.Luminance(tile) > 0.6 ? Frozen(Color.FromRgb(0x1C, 0x1C, 0x1E)) : Brushes.White;
+
+    private static SolidColorBrush Frozen(Color c)
+    {
+        var brush = new SolidColorBrush(c);
+        brush.Freeze();
+        return brush;
+    }
 
     private void AnimatePageIn()
     {

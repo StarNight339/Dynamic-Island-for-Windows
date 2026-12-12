@@ -152,7 +152,8 @@
         <Setter Property="CaretBrush" Value="{DynamicResource TextPrimary}" />
         <Setter Property="SelectionBrush" Value="{DynamicResource AccentInfo}" />
         <Setter Property="FontSize" Value="{DynamicResource FontBody}" />
-        <Setter Property="Padding" Value="10,5" />
+        <Setter Property="Padding" Value="10,0" />
+        <Setter Property="MinHeight" Value="30" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="Template">
             <Setter.Value>

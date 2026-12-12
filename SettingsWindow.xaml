@@ -2,36 +2,34 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Dynamic Island Settings"
-        Width="880" Height="600" MinWidth="680" MinHeight="420"
-        WindowStartupLocation="CenterScreen" Background="#FF202020"
+        Width="900" Height="640" MinWidth="700" MinHeight="440"
+        WindowStartupLocation="CenterScreen" Background="#FF111113"
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Display"
         TextElement.FontFamily="{StaticResource UiFont}" TextElement.Foreground="{StaticResource TextPrimary}">
     <Window.Resources>
-        <!-- Sidebar entry: rounded highlight with an accent pill on the selected one (Windows 11 Settings style) -->
+        <!-- The dark window (Panels.dc.html): #111113 behind the pages, a lighter sidebar. -->
+        <SolidColorBrush x:Key="SidebarBackground" Color="#FF17171A" />
+
+        <!-- Sidebar entry: coloured icon tile and title; the selected one sits on a subtle wash. -->
         <Style x:Key="NavItem" TargetType="ListBoxItem">
             <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Margin" Value="0,1" />
+            <Setter Property="Margin" Value="0,0,0,4" />
             <!-- ListBox's default style sets a black foreground; set ours explicitly. -->
-            <Setter Property="Foreground" Value="#D9FFFFFF" />
+            <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+            <Setter Property="FontWeight" Value="Medium" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
-                        <Grid>
-                            <Border x:Name="Bg" CornerRadius="6" Background="Transparent" Padding="14,9">
-                                <ContentPresenter />
-                            </Border>
-                            <Border x:Name="Pill" Width="3" Height="16" CornerRadius="1.5" Background="#FF0A84FF"
-                                    HorizontalAlignment="Left" Visibility="Collapsed" />
-                        </Grid>
+                        <Border x:Name="Bg" Height="44" CornerRadius="{StaticResource RadiusM}" Background="Transparent" Padding="10,0">
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bg" Property="Background" Value="#0FFFFFFF" />
-                                <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+                                <Setter TargetName="Bg" Property="Background" Value="#0AFFFFFF" />
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Bg" Property="Background" Value="#17FFFFFF" />
-                                <Setter TargetName="Pill" Property="Visibility" Value="Visible" />
-                                <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+                                <Setter TargetName="Bg" Property="Background" Value="#14FFFFFF" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -70,32 +68,31 @@
 
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="248" />
+            <ColumnDefinition Width="260" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <DockPanel Margin="12,14,6,16">
-            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="14,4,0,22">
-                <Border Width="30" Height="14" CornerRadius="7" Background="Black" BorderBrush="#40FFFFFF" BorderThickness="1"
-                        VerticalAlignment="Center">
-                    <Ellipse Width="5" Height="5" Fill="{StaticResource AccentGreen}" HorizontalAlignment="Right" Margin="0,0,4,0" />
-                </Border>
-                <TextBlock Text="Dynamic Island" FontSize="15" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center" />
-            </StackPanel>
+        <DockPanel Background="{StaticResource SidebarBackground}">
+            <TextBlock DockPanel.Dock="Top" Text="DYNAMIC ISLAND" Style="{StaticResource Text.Caption}" Opacity="0.5"
+                       Margin="24,24,24,10" />
             <!-- Fine-tuning rows (springs, ports, folders, extra colours) stay out of the way unless asked for. -->
-            <DockPanel DockPanel.Dock="Bottom" Margin="14,10,10,0">
+            <DockPanel DockPanel.Dock="Bottom" Margin="24,10,24,24">
                 <CheckBox x:Name="AdvancedToggle" DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" Focusable="False"
                           VerticalAlignment="Center" Checked="Advanced_Changed" Unchecked="Advanced_Changed" />
-                <TextBlock Text="Show advanced" FontSize="13" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />
+                <TextBlock Text="Show advanced" Style="{StaticResource Text.Body}" Opacity="0.8" VerticalAlignment="Center" />
             </DockPanel>
-            <ListBox x:Name="Nav" Background="Transparent" BorderThickness="0" Focusable="False"
+            <ListBox x:Name="Nav" Background="Transparent" BorderThickness="0" Focusable="False" Margin="14,0"
                      ItemContainerStyle="{StaticResource NavItem}" SelectionChanged="Nav_SelectionChanged"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                 <ListBox.ItemTemplate>
                     <DataTemplate>
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource Icon}" Text="{Binding Icon}" FontSize="16" Width="20" />
-                            <TextBlock Text="{Binding Title}" FontSize="14" Margin="14,0,0,0" VerticalAlignment="Center" />
+                            <Border Width="28" Height="28" CornerRadius="8" Background="{Binding Tile}">
+                                <TextBlock Style="{StaticResource Icon}" Text="{Binding Icon}" FontSize="{StaticResource FontBody}"
+                                           Foreground="{Binding Glyph}" HorizontalAlignment="Center" />
+                            </Border>
+                            <TextBlock Text="{Binding Title}" FontSize="{StaticResource FontBody}" Margin="12,0,0,0"
+                                       VerticalAlignment="Center" />
                         </StackPanel>
                     </DataTemplate>
                 </ListBox.ItemTemplate>
@@ -107,8 +104,9 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
-            <TextBlock x:Name="PageTitle" FontSize="28" FontWeight="SemiBold" Margin="28,22,28,18" />
-            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="28,0,22,24" Focusable="False">
+            <!-- The page title is the one size above the type scale (28 px in the mockup). -->
+            <TextBlock x:Name="PageTitle" Style="{StaticResource Text.Title}" FontSize="28" Margin="36,28,36,20" />
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="36,0,30,28" Focusable="False">
                 <StackPanel x:Name="Page">
                     <StackPanel.RenderTransform>
                         <TranslateTransform x:Name="PageShift" />
