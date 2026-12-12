@@ -57,7 +57,7 @@ public sealed class ThemeSection(SettingsStore store) : SettingsSection<ThemeSet
             m => m.Background, Custom<string>((m, v) => m.Background = v)));
         yield return Grouped("Colour", Number("Opacity", "Lower lets more of the desktop show through", m => m.Opacity,
             Custom<int>((m, v) => m.Opacity = v), 30, 100, 5, "%"));
-        yield return Grouped("Colour", Color("Accent", "Claude, progress bars, downloads. Adjusted on the island if it would be hard to read",
+        yield return Grouped("Colour", Color("Accent", "Claude Code and update notices. Adjusted on the island if it would be hard to read",
             m => m.Accent, Custom<string>((m, v) => m.Accent = v)));
 
         // Size, corners and font aren't part of a preset, so they don't turn it into "Custom".

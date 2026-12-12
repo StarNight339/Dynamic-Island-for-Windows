@@ -205,7 +205,7 @@ public sealed class DownloadProvider : IDisposable
     private void Render(Entry entry)
     {
         entry.View.SetContent(DisplayName(entry.Path) ?? "Downloading…", "Downloading", "",
-            Notifier.Brush("AccentClaude"), null);
+            Notifier.Brush("AccentProgress"), null);
         var size = FormatSize(entry.Size);
         entry.View.SetIndeterminate(entry.Speed > 0 ? $"{size} · {FormatSize(entry.Speed)}/s" : size, size);
     }
