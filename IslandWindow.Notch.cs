@@ -94,9 +94,7 @@ public partial class IslandWindow
     private void UpdateWashInk(Color? wash)
     {
         var dark = ThemeManager.PrefersDarkText(_surface);
-        var washedDark = wash is { } c
-            ? ThemeManager.PrefersDarkText(ThemeManager.Washed(_surface, c, _washStrength * ThemeManager.WashOpen))
-            : dark;
+        var washedDark = ThemeManager.WashedPrefersDarkText(_surface, wash, _washStrength);
         var resources = HostInner.Resources;
         foreach (var (key, brush) in ThemeManager.TextBrushes(washedDark))
         {

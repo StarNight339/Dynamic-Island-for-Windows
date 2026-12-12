@@ -1,5 +1,7 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Media;
+using DynamicIsland.Core;
 using DynamicIsland.Core.Settings;
 using DynamicIsland.Settings.Sections;
 using Xunit;
@@ -95,6 +97,24 @@ public sealed class ThemeSectionTests : IDisposable
 
         ThemePresets.Apply("Glass Light", theme);
         Assert.True(NotchPreviewItem.Describe(theme).DarkText);
+    });
+
+    [Fact]
+    public void Preview_text_follows_the_islands_open_wash_rule() => Sta.Run(() =>
+    {
+        // A mid grey where the compact wash (0.4) still reads white but the open wash (0.6), which the island uses
+        // for both layouts, flips to dark text.
+        var grey = Color.FromRgb(0x5F, 0x5F, 0x5F);
+        var theme = new ThemeSettings { Effect = ThemeEffects.Solid, Background = "#5F5F5F", Opacity = 100, ColourStrength = 1 };
+        var accent = NotchPreviewItem.SampleAccent;
+        Assert.False(ThemeManager.PrefersDarkText(ThemeManager.Washed(grey, accent, ThemeManager.WashCompact)));
+        Assert.True(ThemeManager.PrefersDarkText(ThemeManager.Washed(grey, accent, ThemeManager.WashOpen)));
+
+        Assert.True(NotchPreviewItem.Describe(theme).DarkText);
+        Assert.Equal(ThemeManager.WashedPrefersDarkText(grey, accent, 1), NotchPreviewItem.Describe(theme).DarkText);
+
+        theme.ActivityColours = false; // no wash: the plain surface decides, as on the island
+        Assert.Equal(ThemeManager.PrefersDarkText(grey), NotchPreviewItem.Describe(theme).DarkText);
     });
 
     [Fact]

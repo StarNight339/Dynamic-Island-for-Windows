@@ -123,7 +123,10 @@ public sealed class NotchPreviewItem : SettingItem
             _ => ThemeManager.Mix(Desktop, background, opacity),
         };
         var wash = t.ActivityColours ? t.ColourStrength * CompactWash : 0;
-        return (fill, wash, ThemeManager.PrefersDarkText(ThemeManager.Mix(surface, SampleAccent, wash)));
+        // The text colour follows the island's rule (decided on the open wash, used for both layouts), not the
+        // lighter compact wash drawn here, so the preview shows the ink the island will really use.
+        Color? washColour = t.ActivityColours && t.ColourStrength > 0 ? SampleAccent : null;
+        return (fill, wash, ThemeManager.WashedPrefersDarkText(surface, washColour, t.ColourStrength));
     }
 
     /// <summary>The mesh blobs as a soft horizontal blend over the base colour.</summary>

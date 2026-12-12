@@ -135,6 +135,14 @@ public sealed class ThemeManager
     public static Color Washed(Color surface, Color accent, double wash) => Mix(surface, accent, Math.Clamp(wash, 0, 1));
 
     /// <summary>
+    /// Whether the content takes dark text on the capsule washed in <paramref name="wash"/> (null = no wash) at
+    /// <paramref name="strength"/>. Decided on the open island's wash, the strongest, and used for both layouts; the
+    /// island and the settings preview both ask here, so they always agree.
+    /// </summary>
+    public static bool WashedPrefersDarkText(Color surface, Color? wash, double strength) =>
+        PrefersDarkText(wash is { } c ? Washed(surface, c, strength * WashOpen) : surface);
+
+    /// <summary>
     /// <paramref name="accent"/> as the island draws it: at least 3:1 against the capsule even where the capsule is
     /// washed in that same colour (the open island at <paramref name="strength"/>), or against the plain surface when
     /// activity colours are off.
