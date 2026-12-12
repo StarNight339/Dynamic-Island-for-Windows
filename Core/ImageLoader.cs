@@ -23,7 +23,7 @@ public static class ImageLoader
     /// <summary>Decode size (largest side) for a title wordmark (up to 160 DIPs wide).</summary>
     public const int WordmarkDecodeSize = 320;
 
-    /// <summary>Decode size (largest side) for a hero picture (up to 440 Ã— 160 DIPs).</summary>
+    /// <summary>Decode size (largest side) for a hero picture (up to 440 × 160 DIPs).</summary>
     public const int HeroDecodeSize = 880;
     private const int MaxFrames = 300;
 
@@ -192,7 +192,7 @@ public static class ImageLoader
         return new NotifyImage(frames[0], frames, delays);
     }
 
-    /// <summary>The size a <paramref name="width"/> Ã— <paramref name="height"/> frame is scaled to by <see cref="Scale"/>.</summary>
+    /// <summary>The size a <paramref name="width"/> × <paramref name="height"/> frame is scaled to by <see cref="Scale"/>.</summary>
     internal static (int Width, int Height) ScaledSize(int width, int height, int decodeSize)
     {
         var factor = Math.Min(1, (double)decodeSize / Math.Max(width, height));
