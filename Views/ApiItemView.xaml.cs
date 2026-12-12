@@ -42,6 +42,7 @@ public partial class ApiItemView : IslandView
     private Size _compactSize = new(CompactWidth, CompactHeight);
     private Size _expandedSize = new(OpenWidth, OpenMinHeight);
     private Color? _accentColor;
+    private NotifyImage? _heroShown;
 
     public ApiItemView()
     {
@@ -264,8 +265,12 @@ public partial class ApiItemView : IslandView
 
         var hero = _item.Hero;
         Hero.Visibility = Shown(hero is not null);
-        Hero.Source = hero?.Still;
         AutomationProperties.SetName(Hero, _item.Title ?? "");
+        // Render runs on every progress update: (re)start an animated hero only when the picture changed, or it
+        // would jump back to its first frame each time.
+        if (ReferenceEquals(hero, _heroShown)) return;
+        _heroShown = hero;
+        Hero.Source = hero?.Still;
         if (hero is { IsAnimated: true })
             Hero.BeginAnimation(Image.SourceProperty, FrameAnimation(hero));
         else

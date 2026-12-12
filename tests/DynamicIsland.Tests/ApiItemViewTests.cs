@@ -297,6 +297,37 @@ public sealed class ApiItemViewTests
         Assert.Equal(VerticalAlignment.Bottom, hero.VerticalAlignment);
     });
 
+    private static NotifyImage Animated()
+    {
+        var a = Picture(8, 4).Still;
+        var b = Picture(8, 4).Still;
+        return new NotifyImage(a, [a, b], [TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(100)]);
+    }
+
+    [Fact]
+    public void Progress_updates_do_not_restart_animated_pictures() => Sta.Run(() =>
+    {
+        var gif = Animated();
+        var view = new ApiItemView();
+        view.SetContent(new ApiItemContent { Title = "T", Image = gif, Hero = gif });
+        view.SetProgress(0.1);
+        var hero = Find<Image>(view, "Hero");
+        Assert.True(hero.HasAnimatedProperties);
+        var badge = view.CompactBadge.Background;
+        var marker = Picture(2, 2).Still;
+        hero.Source = marker; // the base value under the animation: untouched unless the hero is set up again
+
+        view.SetProgress(0.2);
+        view.SetContent(view.Item with { Title = "T2" });
+        Assert.Same(badge, view.CompactBadge.Background);
+        Assert.Same(marker, hero.GetAnimationBaseValue(Image.SourceProperty));
+
+        var other = Animated(); // a new picture starts over
+        view.SetContent(view.Item with { Image = other, Hero = other });
+        Assert.NotSame(badge, view.CompactBadge.Background);
+        Assert.Same(other.Still, hero.GetAnimationBaseValue(Image.SourceProperty));
+    });
+
     // ---- accent ----
 
     [Fact]

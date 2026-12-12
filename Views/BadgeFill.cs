@@ -9,6 +9,10 @@ namespace DynamicIsland.Views;
 /// <summary>Fills a round icon badge with exactly one of: Fluent glyph, colour emoji, or an image.</summary>
 internal static class BadgeFill
 {
+    /// <summary>The picture a badge's image brush shows, so refilling with the same one keeps the brush.</summary>
+    private static readonly DependencyProperty ShownImageProperty = DependencyProperty.RegisterAttached(
+        "ShownImage", typeof(NotifyImage), typeof(BadgeFill));
+
     /// <param name="icon">A Segoe Fluent Icons glyph (private-use char) or any text/emoji, shown in colour.</param>
     /// <param name="image">When set, replaces <paramref name="icon"/> with a rounded image (animated GIFs loop).</param>
     /// <param name="imageRadius">Corner radius of the app-icon style square used for images.</param>
@@ -20,12 +24,17 @@ internal static class BadgeFill
             // App-icon style: rounded square filled by the image, no accent circle behind it.
             glyph.Visibility = emoji.Visibility = Visibility.Collapsed;
             badge.CornerRadius = new CornerRadius(imageRadius);
+            // Badges are refilled on every progress update: keep the brush (and a GIF's running animation) while
+            // the picture is the same, or it would jump back to its first frame each time.
+            if (ReferenceEquals(badge.GetValue(ShownImageProperty), image) && badge.Background is ImageBrush) return;
             var brush = new ImageBrush(image.Still) { Stretch = Stretch.UniformToFill };
             if (image.IsAnimated) brush.BeginAnimation(ImageBrush.ImageSourceProperty, FrameAnimation(image));
             badge.Background = brush;
+            badge.SetValue(ShownImageProperty, image);
             return;
         }
 
+        badge.ClearValue(ShownImageProperty);
         badge.CornerRadius = new CornerRadius(badge.Width / 2);
         badge.Background = accent;
         var isGlyph = IsFluentGlyph(icon);
