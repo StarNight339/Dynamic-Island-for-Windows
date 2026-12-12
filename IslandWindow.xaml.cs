@@ -17,7 +17,7 @@ public partial class IslandWindow : Window
     /// <summary>Space between the capsule and the split-off bubble.</summary>
     private const double BubbleGap = 8;
 
-    private double _expandedRadius = 36;
+    private double _expandedRadius = 28;
     private double _scale = 1;
 
     private readonly ActivityManager _activities;

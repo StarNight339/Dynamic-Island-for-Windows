@@ -170,7 +170,7 @@ public sealed class ThemeSettings : ISettingsModel
     public int Scale { get; set; } = 100;
 
     /// <summary>Corner radius of the expanded island.</summary>
-    public int CornerRadius { get; set; } = 36;
+    public int CornerRadius { get; set; } = 28;
 
     /// <summary>Empty = the default UI font.</summary>
     public string Font { get; set; } = "";

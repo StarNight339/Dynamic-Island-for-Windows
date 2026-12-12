@@ -108,11 +108,11 @@ public sealed class ThemeTests
         Assert.Equal(expected, ThemeEffects.Normalize(saved));
 
     [Fact]
-    public void Defaults_match_the_original_look()
+    public void Defaults_match_the_redesign()
     {
         var t = new ThemeSettings();
         Assert.Equal(("Dark", ThemeEffects.Solid, "#000000", 100), (t.Preset, t.Effect, t.Background, t.Opacity));
-        Assert.Equal((100, 36, ""), (t.Scale, t.CornerRadius, t.Font));
+        Assert.Equal((100, 28, ""), (t.Scale, t.CornerRadius, t.Font));
         Assert.Equal("#D97757", t.Accent);
     }
 

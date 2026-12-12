@@ -19,9 +19,9 @@ public sealed class NotchPreviewItem : SettingItem
 
     /// <summary>
     /// How much of <see cref="ThemeSettings.ColourStrength"/> reaches the compact notch: the capsule takes a quiet
-    /// wash when compact (Main.dc.html), about a third of the strength.
+    /// wash when compact (Main.dc.html), the same share the island uses.
     /// </summary>
-    public const double CompactWash = 0.35;
+    public const double CompactWash = ThemeManager.WashCompact;
 
     private static readonly Color Desktop = Color.FromRgb(0x2E, 0x32, 0x3A);
 
