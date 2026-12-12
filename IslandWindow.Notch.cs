@@ -49,7 +49,7 @@ public partial class IslandWindow
             c.A = 255;
             if (c != _washTo)
             {
-                if (_washOn.Value < 0.01 || _washOn.Target < 0.5 && _washOn.Value < 0.05)
+                if (_washOn.Value < 0.01)
                 {
                     _washFrom = _washTo = c; // nothing showing: just fade in, no crossfade from a stale colour
                     _washMix.Snap(1);
@@ -87,12 +87,14 @@ public partial class IslandWindow
 
     /// <summary>
     /// Text colours come from the theme's surface; a strong wash can flip which ink reads best. Then the content gets
-    /// the other set of text brushes (in HostInner's resources, so only this activity's content changes).
+    /// the other set of text brushes (in HostInner's resources, so only this activity's content changes). The shown
+    /// view's own accent goes there too, nudged for contrast on its wash (see <see cref="IslandView.Accent"/>):
+    /// AccentActive, AccentActiveSoft and OnAccentActive.
     /// </summary>
-    private void UpdateWashInk(Color? accent)
+    private void UpdateWashInk(Color? wash)
     {
         var dark = ThemeManager.PrefersDarkText(_surface);
-        var washedDark = accent is { } c
+        var washedDark = wash is { } c
             ? ThemeManager.PrefersDarkText(ThemeManager.Washed(_surface, c, _washStrength * ThemeManager.WashOpen))
             : dark;
         var resources = HostInner.Resources;
@@ -101,6 +103,27 @@ public partial class IslandWindow
             if (washedDark == dark) resources.Remove(key);
             else resources[key] = brush;
         }
+
+        if (_shown?.Accent is { } accent)
+        {
+            accent.A = 255;
+            var drawn = ThemeManager.IslandAccent(accent, _surface, _washEnabled, _washStrength);
+            resources["AccentActive"] = Frozen(new SolidColorBrush(drawn));
+            resources["AccentActiveSoft"] = Frozen(new SolidColorBrush(Color.FromArgb(0x38, drawn.R, drawn.G, drawn.B)));
+            resources["OnAccentActive"] = Frozen(new SolidColorBrush(ThemeManager.InkOn(drawn)));
+        }
+        else
+        {
+            resources.Remove("AccentActive");
+            resources.Remove("AccentActiveSoft");
+            resources.Remove("OnAccentActive");
+        }
+    }
+
+    private static SolidColorBrush Frozen(SolidColorBrush brush)
+    {
+        brush.Freeze();
+        return brush;
     }
 
     /// <summary>The bubble takes a wash of the runner-up's own colour, so the two activities are told apart at a glance.</summary>

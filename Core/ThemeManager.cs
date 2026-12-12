@@ -106,6 +106,9 @@ public sealed class ThemeManager
     /// <summary>Dark text when it contrasts more with <paramref name="surface"/> than white does.</summary>
     public static bool PrefersDarkText(Color surface) => Contrast(DarkText, surface) > Contrast(Colors.White, surface);
 
+    /// <summary>The text colour for <paramref name="surface"/> (e.g. a glyph on an accent-filled button).</summary>
+    public static Color InkOn(Color surface) => PrefersDarkText(surface) ? DarkText : Colors.White;
+
     /// <summary>
     /// <paramref name="accent"/> made readable on <paramref name="surface"/>: if it's under <paramref name="minimum"/>:1
     /// contrast, it's mixed toward white (dark surface) or black (light surface) just until it is, keeping its hue.

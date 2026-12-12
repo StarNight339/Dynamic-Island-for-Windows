@@ -108,8 +108,18 @@ public abstract class IslandView : UserControl
 
     protected void OnBubbleChanged() => BubbleChanged?.Invoke();
 
-    /// <summary>This activity's colour (album art, timer orange…), which tints the island; null = no tint.</summary>
+    /// <summary>
+    /// This activity's colour (album art, timer orange…), which washes over the island; null = no wash (neutral).
+    /// While the view is shown, the island also hands it back as resources for the view's own accents, made readable
+    /// on that wash: <c>AccentActive</c> (≥ 3:1 on the washed capsule), <c>AccentActiveSoft</c> (a soft tile / round
+    /// button behind an accent glyph) and <c>OnAccentActive</c> (text or a glyph on an <c>AccentActive</c> fill).
+    /// Use them with DynamicResource; raise <see cref="AccentChanged"/> when the colour changes.
+    /// </summary>
     public virtual Color? Accent => null;
+
+    /// <summary>The colour of an accent brush as the theme defines it (Themes/Tokens.xaml or the user's choice); null if unknown.</summary>
+    protected Color? ThemeColour(string key) =>
+        (Application.Current?.TryFindResource(key) ?? TryFindResource(key)) is SolidColorBrush brush ? brush.Color : null;
 
     /// <summary>Raised when <see cref="Accent"/> changes (new album art, a new Claude phase…).</summary>
     public event Action? AccentChanged;
