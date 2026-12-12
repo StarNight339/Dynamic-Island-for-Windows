@@ -19,11 +19,11 @@ public sealed class DownloadProvider : IDisposable
     private static readonly TimeSpan StaleAfter = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan LingerWhenDone = TimeSpan.FromSeconds(4);
 
-    private sealed class Entry(string path, Activity activity, ProgressView view)
+    private sealed class Entry(string path, Activity activity, ApiItemView view)
     {
         public string Path = path;
         public Activity Activity { get; } = activity;
-        public ProgressView View { get; } = view;
+        public ApiItemView View { get; } = view;
         public long Size;
         public double Speed; // bytes/s, smoothed
         public DateTime SampledAt = DateTime.UtcNow;
@@ -119,7 +119,7 @@ public sealed class DownloadProvider : IDisposable
     {
         if (!IsTempDownload(path) || _active.ContainsKey(path) || !File.Exists(path)) return;
 
-        var view = new ProgressView();
+        var view = new ApiItemView();
         var entry = new Entry(path, new Activity { Id = $"download:{++_nextId}", View = view, Priority = Priority.Progress }, view);
         _active[path] = entry;
         Render(entry);
