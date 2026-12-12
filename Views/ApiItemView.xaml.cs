@@ -189,7 +189,7 @@ public partial class ApiItemView : IslandView
 
         foreach (var caption in new[] { OpenCaption, LargeCaption })
         {
-            caption.Visibility = _item.Important ? Visibility.Visible : Visibility.Collapsed;
+            caption.Visibility = _item.Important == true ? Visibility.Visible : Visibility.Collapsed;
             InAccent(caption, TextBlock.ForegroundProperty);
         }
     }
@@ -342,7 +342,7 @@ public partial class ApiItemView : IslandView
         else
         {
             var lines = BodyLines(_item.Body ?? "", BodyWidth());
-            expanded = new Size(OpenWidth, OpenHeightFor(lines, _item.Important, _item.TitleImage is not null, _hasProgress));
+            expanded = new Size(OpenWidth, OpenHeightFor(lines, _item.Important == true, _item.TitleImage is not null, _hasProgress));
         }
         if (compact == _compactSize && expanded == _expandedSize) return;
         _compactSize = compact;

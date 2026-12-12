@@ -131,7 +131,7 @@ public sealed class HttpApiProvider(
     }
 
     /// <summary>"priority": "high" / "urgent" / "critical" (or a number ≥ 2), or "important": true.</summary>
-    internal static bool IsImportant(JsonElement json) => ApiItemRequest.IsImportant(json);
+    internal static bool IsImportant(JsonElement json) => ApiItemRequest.IsImportant(json) == true;
 
     private Action VisibilityAction(JsonElement json)
     {

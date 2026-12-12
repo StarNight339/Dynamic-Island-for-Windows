@@ -33,7 +33,7 @@ public sealed class ApiParsingTests
         Assert.Equal("#34C759", r.Color);
         Assert.Equal("\uEA8F", r.Icon);
         Assert.Equal(5, r.Duration);
-        Assert.False(r.Important);
+        Assert.Null(r.Important);
         Assert.Null(r.TitleImage);
         Assert.Null(r.Hero);
         Assert.Null(r.Stats);
@@ -144,8 +144,13 @@ public sealed class ApiParsingTests
     [InlineData("""{"priority":2}""", true)]
     [InlineData("""{"important":true}""", true)]
     [InlineData("""{"priority":"low"}""", false)]
-    [InlineData("{}", false)]
-    public void Priority_sets_the_important_caption_flag(string json, bool important)
+    [InlineData("""{"priority":"normal"}""", false)]
+    [InlineData("""{"priority":1}""", false)]
+    [InlineData("""{"important":false}""", false)]
+    [InlineData("""{"important":false,"priority":"high"}""", true)] // either one saying so is enough
+    [InlineData("{}", null)] // not sent: a progress update keeps what it had
+    [InlineData("""{"important":"yes","priority":[]}""", null)]
+    public void Priority_sets_the_important_caption_flag(string json, bool? important)
     {
         Assert.Equal(important, ParseNotify(json).Important);
         Assert.Equal(important, Parse(json).Important);
@@ -230,6 +235,35 @@ public sealed class ApiParsingTests
         Assert.Equal("i", next.Icon);
         Assert.Equal(ProgressStyle.Ring, next.ProgressStyle);
         Assert.Same(first.Stats, next.Stats);
+    }
+
+    [Fact]
+    public void Update_can_clear_important_but_not_by_leaving_it_out()
+    {
+        var first = new ApiItemContent { Title = "Deploy", Important = true };
+        Assert.True(new ApiItemContent { Body = "50%" }.Over(first).Important); // not sent: kept
+        Assert.False(new ApiItemContent { Important = false }.Over(first).Important); // "normal" / false: cleared
+        Assert.True(new ApiItemContent { Important = true }.Over(new ApiItemContent()).Important);
+    }
+
+    [Fact]
+    public async Task Progress_update_with_normal_priority_drops_the_caption()
+    {
+        var high = await Parse("""{"title":"Deploy","priority":"high"}""").LoadAsync();
+        var unsent = await Parse("""{"progress":20}""").LoadAsync();
+        var normal = await Parse("""{"priority":"normal"}""").LoadAsync();
+        Sta.Run(() =>
+        {
+            var activities = new ActivityManager();
+            var progress = new DynamicIsland.Providers.ProgressProvider(activities);
+            progress.Update("deploy", high, 10);
+            var view = (DynamicIsland.Views.ApiItemView)activities.Current!.View;
+            Assert.Equal(true, view.Item.Important);
+            progress.Update("deploy", unsent, 20);
+            Assert.Equal(true, view.Item.Important);
+            progress.Update("deploy", normal, 30);
+            Assert.Equal(false, view.Item.Important);
+        });
     }
 
     [Fact]

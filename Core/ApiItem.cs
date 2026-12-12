@@ -53,8 +53,11 @@ public sealed record ApiItemContent
     /// <summary>Null = not sent (bar).</summary>
     public ProgressStyle? ProgressStyle { get; init; }
 
-    /// <summary>Priority item: shows the "Important" caption above the title.</summary>
-    public bool Important { get; init; }
+    /// <summary>
+    /// Priority item: shows the "Important" caption above the title. Null = not sent (a progress update keeps the
+    /// previous value); false clears it.
+    /// </summary>
+    public bool? Important { get; init; }
 
     /// <summary>True when the item opens into the large (520 wide) layout.</summary>
     public bool IsLarge => Hero is not null || Stats is { Count: > 0 };
@@ -72,7 +75,7 @@ public sealed record ApiItemContent
         Stats = Stats ?? previous.Stats,
         BarIcon = BarIcon ?? previous.BarIcon,
         ProgressStyle = ProgressStyle ?? previous.ProgressStyle,
-        Important = Important || previous.Important,
+        Important = Important ?? previous.Important,
     };
 }
 

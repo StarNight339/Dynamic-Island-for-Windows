@@ -29,7 +29,9 @@ public sealed record ApiItemRequest
 
     public string? BarIcon { get; init; }
     public ProgressStyle? ProgressStyle { get; init; }
-    public bool Important { get; init; }
+
+    /// <summary>Null when neither "important" nor "priority" was sent (see <see cref="IsImportant"/>).</summary>
+    public bool? Important { get; init; }
 
     /// <summary>/notify: seconds on screen. /progress: unused.</summary>
     public double? Duration { get; init; }
@@ -75,12 +77,21 @@ public sealed record ApiItemRequest
         };
     }
 
-    /// <summary>"priority": "high" / "urgent" / "critical" (or a number ≥ 2), or "important": true.</summary>
-    public static bool IsImportant(JsonElement json)
+    /// <summary>
+    /// True for "priority": "high" / "urgent" / "critical" (or a number ≥ 2), or "important": true. False when either
+    /// was sent but says otherwise ("important": false, "priority": "normal" or a number below 2), so a progress
+    /// update can clear it. Null when neither was sent (or not as a boolean / string / number): keep what was there.
+    /// </summary>
+    public static bool? IsImportant(JsonElement json)
     {
-        if (ApiJson.Bool(json, "important")) return true;
-        if (ApiJson.Str(json, "priority")?.Trim().ToLowerInvariant() is "high" or "urgent" or "critical") return true;
-        return ApiJson.Num(json, "priority") >= 2;
+        bool? important = json.ValueKind == JsonValueKind.Object && json.TryGetProperty("important", out var flag)
+                          && flag.ValueKind is JsonValueKind.True or JsonValueKind.False
+            ? flag.ValueKind == JsonValueKind.True
+            : null;
+        bool? priority = ApiJson.Num(json, "priority") is { } level ? level >= 2
+            : ApiJson.Str(json, "priority") is { } name ? name.Trim().ToLowerInvariant() is "high" or "urgent" or "critical"
+            : null;
+        return important == true || priority == true ? true : important ?? priority;
     }
 
     /// <summary>"ring" → ring; any other string → bar; not a string → not sent.</summary>

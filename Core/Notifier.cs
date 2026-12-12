@@ -29,7 +29,7 @@ public sealed class Notifier(ActivityManager activities)
             View = view,
             Priority = Priority.Notification,
             AutoExpand = true,
-            Important = content.Important,
+            Important = content.Important == true,
         }, duration);
     }
 
