@@ -1,35 +1,45 @@
 <local:IslandView x:Class="DynamicIsland.Views.TimerView"
                   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                  xmlns:local="clr-namespace:DynamicIsland.Views">
+                  xmlns:local="clr-namespace:DynamicIsland.Views"
+                  xmlns:parts="clr-namespace:DynamicIsland.Views.Parts">
+    <!-- Countdown, all in the timer's colour (AccentActive: the island's accent for this view). -->
     <Grid>
-        <Grid x:Name="CompactRoot" Margin="12,0,14,0">
-            <TextBlock Style="{StaticResource Icon}" Text="&#xE916;" FontSize="16" Foreground="{DynamicResource AccentOrange}"
-                       HorizontalAlignment="Left" />
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                <ProgressBar x:Name="CompactBar" Style="{StaticResource SlimBar}" Width="60" Margin="0,0,10,0"
-                             Foreground="{DynamicResource AccentOrange}" />
-                <TextBlock x:Name="CompactRemaining" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"
-                           Foreground="{DynamicResource AccentOrange}" />
-            </StackPanel>
-        </Grid>
+        <!-- Compact: timer icon · bar · time left. -->
+        <parts:CompactRow x:Name="CompactRoot" Leading="&#xE916;" LeadingBrush="{DynamicResource AccentActive}">
+            <parts:CompactRow.Trailing>
+                <StackPanel Orientation="Horizontal">
+                    <ProgressBar x:Name="CompactBar" Style="{StaticResource SlimBar}" Width="60" VerticalAlignment="Center"
+                                 Foreground="{DynamicResource AccentActive}" />
+                    <TextBlock x:Name="CompactRemaining" Style="{DynamicResource Text.Headline}" FontWeight="Bold"
+                               Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentActive}" />
+                </StackPanel>
+            </parts:CompactRow.Trailing>
+        </parts:CompactRow>
 
-        <Grid x:Name="ExpandedRoot" Margin="22,14,18,14" Visibility="Collapsed">
+        <!-- Open: caption, big countdown and bar; "+1 min" and cancel on the right. -->
+        <Grid x:Name="ExpandedRoot" Margin="{DynamicResource PadExpanded}" Visibility="Collapsed">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <Button Style="{StaticResource IslandButton}" Width="44" Height="44" Background="#33FF9F0A"
-                    Foreground="{DynamicResource AccentOrange}" Content="&#xE711;" ToolTip="Cancel" Click="Cancel_Click" />
-            <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
-                <TextBlock Text="Timer" FontSize="12" Foreground="{DynamicResource TextSecondary}" />
-                <TextBlock x:Name="Remaining" FontSize="34" FontWeight="Light" Foreground="{DynamicResource AccentOrange}" />
-                <ProgressBar x:Name="Bar" Style="{StaticResource SlimBar}" Margin="0,4,12,0"
-                             Foreground="{DynamicResource AccentOrange}" />
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock x:Name="CaptionText" Style="{DynamicResource Text.Caption}" Text="TIMER"
+                           Foreground="{DynamicResource TextSecondary}" />
+                <TextBlock x:Name="Remaining" Style="{DynamicResource Text.Display}" Margin="0,4,0,0"
+                           LineStackingStrategy="BlockLineHeight" LineHeight="44"
+                           Foreground="{DynamicResource AccentActive}" />
+                <ProgressBar x:Name="Bar" Style="{StaticResource SlimBar}" Margin="0,10,0,0"
+                             Foreground="{DynamicResource AccentActive}" />
             </StackPanel>
-            <Button Grid.Column="2" Style="{StaticResource ChipButton}" Content="+1 min" Click="AddMinute_Click"
-                    VerticalAlignment="Center" />
+            <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
+                <Button Style="{StaticResource ChipButton}" Content="+1 min" HorizontalAlignment="Center"
+                        Background="{DynamicResource AccentActive}" Foreground="{DynamicResource OnAccentActive}"
+                        ToolTip="Add a minute" Click="AddMinute_Click" />
+                <Button Style="{StaticResource IslandButton}" Width="44" Height="44" Margin="0,8,0,0" Content="&#xE711;"
+                        HorizontalAlignment="Center" Background="{DynamicResource AccentActiveSoft}"
+                        Foreground="{DynamicResource AccentActive}" ToolTip="Cancel timer" Click="Cancel_Click" />
+            </StackPanel>
         </Grid>
     </Grid>
 </local:IslandView>

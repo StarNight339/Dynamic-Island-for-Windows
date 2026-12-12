@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Media;
 
 namespace DynamicIsland.Views;
 
@@ -7,13 +8,16 @@ public partial class TimerView : IslandView
     public event Action? CancelRequested;
     public event Action? AddMinuteRequested;
 
-    public override Size ExpandedSize => new(380, 108);
+    // PadExpanded 16 + caption 15 + 4 + countdown 44 + 10 + bar 5 + 20 (the buttons, 80, fit beside it).
+    public override Size ExpandedSize => new(OpenWidth, 114);
     protected override FrameworkElement CompactPart => CompactRoot;
     protected override FrameworkElement ExpandedPart => ExpandedRoot;
 
     public TimerView() => InitializeComponent();
 
-    public override BubbleInfo Bubble => new("", (System.Windows.Media.Brush)FindResource("AccentOrange"));
+    public override Color? Accent => ThemeColour("AccentTimer");
+
+    public override BubbleInfo Bubble => new("", (Brush)FindResource("AccentTimer"));
 
     /// <param name="total">The full length (including added minutes); the bar shows how much of it is left.</param>
     public void SetRemaining(TimeSpan remaining, TimeSpan total)
@@ -21,6 +25,8 @@ public partial class TimerView : IslandView
         var rounded = TimeSpan.FromSeconds(Math.Ceiling(Math.Max(0, remaining.TotalSeconds)));
         Remaining.Text = CompactRemaining.Text = FormatTime(rounded);
         Bar.Value = CompactBar.Value = total > TimeSpan.Zero ? Math.Clamp(remaining / total, 0, 1) : 0;
+        var minutes = (int)Math.Round(total.TotalMinutes);
+        CaptionText.Text = minutes > 0 ? $"TIMER · {FormatMinutes(minutes).ToUpperInvariant()}" : "TIMER";
     }
 
     private void Cancel_Click(object sender, RoutedEventArgs e) => CancelRequested?.Invoke();
