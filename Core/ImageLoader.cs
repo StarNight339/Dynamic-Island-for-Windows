@@ -18,7 +18,13 @@ public sealed record NotifyImage(ImageSource Still, ImageSource[]? Frames = null
 public static class ImageLoader
 {
     private const long MaxBytes = 5 * 1024 * 1024;
-    private const int DecodeSize = 128; // badge is 44 DIPs; enough for 200% scaling
+    private const int DecodeSize = 128; // badge is 48 DIPs; enough for 200% scaling
+
+    /// <summary>Decode width for a title wordmark (up to 160 DIPs wide).</summary>
+    public const int WordmarkDecodeSize = 320;
+
+    /// <summary>Decode width for a hero picture (up to 440 DIPs wide).</summary>
+    public const int HeroDecodeSize = 880;
     private const int MaxFrames = 300;
 
     // The GIF header's canvas size is attacker/sender controlled (a few KB can claim 65535x65535). Compositing works
@@ -35,13 +41,14 @@ public static class ImageLoader
         return http;
     }
 
-    public static async Task<NotifyImage?> LoadAsync(string? source)
+    /// <param name="decodeSize">Largest side, in pixels, the picture is decoded at (badges use the default).</param>
+    public static async Task<NotifyImage?> LoadAsync(string? source, int decodeSize = DecodeSize)
     {
         if (string.IsNullOrWhiteSpace(source)) return null;
         try
         {
             var bytes = await ReadBytesAsync(source.Trim());
-            return bytes is null ? null : DecodeGif(bytes) ?? new NotifyImage(Decode(bytes));
+            return bytes is null ? null : DecodeGif(bytes, decodeSize) ?? new NotifyImage(Decode(bytes, decodeSize));
         }
         catch (Exception ex) when (ex is IOException or HttpRequestException or TaskCanceledException
                                        or FormatException or NotSupportedException or UnauthorizedAccessException
@@ -74,12 +81,12 @@ public static class ImageLoader
         return await File.ReadAllBytesAsync(path);
     }
 
-    private static ImageSource Decode(byte[] bytes)
+    private static ImageSource Decode(byte[] bytes, int decodeSize)
     {
         var bmp = new BitmapImage();
         bmp.BeginInit();
         bmp.CacheOption = BitmapCacheOption.OnLoad;
-        bmp.DecodePixelWidth = DecodeSize;
+        bmp.DecodePixelWidth = decodeSize;
         bmp.StreamSource = new MemoryStream(bytes);
         bmp.EndInit();
         bmp.Freeze();
@@ -90,7 +97,7 @@ public static class ImageLoader
     /// Composites a multi-frame GIF into full frames (GIF frames are partial patches with a disposal mode).
     /// Works on raw pixel arrays so it can run off the UI thread. Returns null for non-GIF / single-frame images.
     /// </summary>
-    private static NotifyImage? DecodeGif(byte[] bytes)
+    private static NotifyImage? DecodeGif(byte[] bytes, int decodeSize)
     {
         if (bytes.Length < 6 || bytes[0] != 'G' || bytes[1] != 'I' || bytes[2] != 'F') return null;
 
@@ -143,16 +150,16 @@ public static class ImageLoader
                 }
             }
 
-            frames[i] = Scale(BitmapSource.Create(width, height, 96, 96, PixelFormats.Pbgra32, null, canvas, width * 4));
+            frames[i] = Scale(decodeSize, BitmapSource.Create(width, height, 96, 96, PixelFormats.Pbgra32, null, canvas, width * 4));
             prev = (x, y, frame.PixelWidth, frame.PixelHeight, disposal);
         }
 
         return new NotifyImage(frames[0], frames, delays);
     }
 
-    private static ImageSource Scale(BitmapSource bmp)
+    private static ImageSource Scale(int decodeSize, BitmapSource bmp)
     {
-        var factor = (double)DecodeSize / Math.Max(bmp.PixelWidth, bmp.PixelHeight);
+        var factor = (double)decodeSize / Math.Max(bmp.PixelWidth, bmp.PixelHeight);
         BitmapSource scaled = factor < 1 ? new TransformedBitmap(bmp, new ScaleTransform(factor, factor)) : bmp;
         // Bake into a plain pixel bitmap with no source chain: animations clone their key frames on the UI thread,
         // and a clone that walks back to a bitmap created on this (background) thread throws a cross-thread error.
