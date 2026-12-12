@@ -110,10 +110,10 @@ public sealed class DominantColourTests
     }
 
     [Fact]
-    public void Works_off_the_ui_thread()
+    public async Task Works_off_the_ui_thread()
     {
         var art = Bitmap(64, 64, (_, _) => Color.FromRgb(0xB0, 0x8C, 0xFF));
-        var found = Task.Run(() => DominantColour.From(art)).Result;
+        var found = await Task.Run(() => DominantColour.From(art));
         Assert.NotNull(found);
     }
 
