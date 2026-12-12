@@ -272,7 +272,7 @@ public partial class ApiItemView : IslandView
         _heroShown = hero;
         Hero.Source = hero?.Still;
         if (hero is { IsAnimated: true })
-            Hero.BeginAnimation(Image.SourceProperty, FrameAnimation(hero));
+            Hero.BeginAnimation(Image.SourceProperty, BadgeFill.FrameAnimation(hero));
         else
             Hero.BeginAnimation(Image.SourceProperty, null);
     }
@@ -414,18 +414,4 @@ public partial class ApiItemView : IslandView
 
     private static Brush AppBrush(string key, Color fallback) =>
         Application.Current?.TryFindResource(key) as Brush ?? ApiItem.Frozen(fallback);
-
-    private static ObjectAnimationUsingKeyFrames FrameAnimation(NotifyImage image)
-    {
-        var anim = new ObjectAnimationUsingKeyFrames { RepeatBehavior = RepeatBehavior.Forever };
-        var at = TimeSpan.Zero;
-        for (var i = 0; i < image.Frames!.Length; i++)
-        {
-            anim.KeyFrames.Add(new DiscreteObjectKeyFrame(image.Frames[i], KeyTime.FromTimeSpan(at)));
-            at += image.Delays![i];
-        }
-        anim.Duration = at;
-        anim.Freeze();
-        return anim;
-    }
 }

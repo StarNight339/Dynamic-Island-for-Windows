@@ -1,4 +1,3 @@
-using System.Windows.Media;
 using DynamicIsland.Core;
 using DynamicIsland.Views;
 

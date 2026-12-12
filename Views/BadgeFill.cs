@@ -45,8 +45,8 @@ internal static class BadgeFill
         else emoji.Text = icon;
     }
 
-    /// <summary>Steps the brush through the GIF frames with their own delays, looping forever.</summary>
-    private static ObjectAnimationUsingKeyFrames FrameAnimation(NotifyImage image)
+    /// <summary>Steps through the GIF frames with their own delays, looping forever (a badge brush or a hero image).</summary>
+    internal static ObjectAnimationUsingKeyFrames FrameAnimation(NotifyImage image)
     {
         var anim = new ObjectAnimationUsingKeyFrames { RepeatBehavior = RepeatBehavior.Forever };
         var at = TimeSpan.Zero;
