@@ -9,7 +9,7 @@ public partial class IslandWindow
     // ---- Notch shape -------------------------------------------------------------------------------------------
 
     /// <summary>Ear radius of the attached notch: compact and open (blended with the open / close spring).</summary>
-    private const double EarCompact = 10, EarOpen = 18;
+    internal const double EarCompact = 10, EarOpen = 18;
 
     /// <summary>The runner-up bubble hangs this far below the screen edge once the island is attached.</summary>
     private const double BubbleDrop = 4;

@@ -95,10 +95,13 @@ public partial class IslandWindow
     /// <summary>0..1 → 0..1 with zero slope at both ends, so shape changes ease in and out instead of starting hard.</summary>
     private static double SmoothStep(double x) => x * x * (3 - 2 * x);
 
+    /// <summary>Largest squash &amp; stretch strain: up to this much taller (and half of it wider), or the other way.</summary>
+    internal const double MaxStrain = 0.045;
+
     private (double X, double Y) Squash(double width, double height)
     {
         if (width < 1 || height < 1) return (1, 1);
-        var strain = Math.Clamp((_width.Velocity / width - _height.Velocity / height) * 0.008, -0.045, 0.045);
+        var strain = Math.Clamp((_width.Velocity / width - _height.Velocity / height) * 0.008, -MaxStrain, MaxStrain);
         return (1 + strain * 0.5, 1 - strain);
     }
 

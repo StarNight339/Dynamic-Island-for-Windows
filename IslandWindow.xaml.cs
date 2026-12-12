@@ -11,11 +11,16 @@ namespace DynamicIsland;
 
 public partial class IslandWindow : Window
 {
-    private const double BaseWidth = 560;
-    private const double BaseHeight = 240;
+    /// <summary>
+    /// The window at scale 1. It holds the largest island with room to spare: the large layout (520 × up to 320)
+    /// stretched by squash &amp; stretch, the open notch's ears on both sides, the floating gap above and the split-off
+    /// bubble beside it, plus spring overshoot. Transparent pixels are click-through, so the spare room costs nothing.
+    /// </summary>
+    internal const double BaseWidth = 600;
+    internal const double BaseHeight = 360;
 
     /// <summary>Space between the capsule and the split-off bubble.</summary>
-    private const double BubbleGap = 8;
+    internal const double BubbleGap = 8;
 
     private double _expandedRadius = 28;
     private double _scale = 1;
