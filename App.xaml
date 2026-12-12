@@ -5,6 +5,7 @@
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Themes/Tokens.xaml" />
                 <ResourceDictionary Source="Themes/Controls.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
@@ -14,10 +15,7 @@
             <SolidColorBrush x:Key="TextPrimary" Color="#FFFFFFFF" />
             <SolidColorBrush x:Key="TextSecondary" Color="#99FFFFFF" />
             <SolidColorBrush x:Key="Track" Color="#33FFFFFF" />
-            <SolidColorBrush x:Key="AccentGreen" Color="#FF34C759" />
-            <SolidColorBrush x:Key="AccentOrange" Color="#FFFF9F0A" />
-            <SolidColorBrush x:Key="AccentRed" Color="#FFFF453A" />
-            <SolidColorBrush x:Key="AccentClaude" Color="#FFD97757" />
+            <!-- Accent brushes (AccentGreen, AccentOrange, AccentRed, AccentClaude, ...) live in Themes/Tokens.xaml. -->
             <!-- Island surfaces; ThemeManager overrides these (and the text brushes) on the island window. -->
             <SolidColorBrush x:Key="SurfaceSubtle" Color="#14FFFFFF" />
             <SolidColorBrush x:Key="SurfaceTile" Color="#1CFFFFFF" />
