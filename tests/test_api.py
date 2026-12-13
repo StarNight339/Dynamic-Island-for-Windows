@@ -118,6 +118,54 @@ class ProgressTests(unittest.TestCase):
         self.assertEqual(post("/progress", raw="")[0], 200)
 
 
+# 1x1 PNG, so picture fields can be tested without files or network.
+PNG = ("data:image/png;base64,"
+       "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=")
+
+
+class TemplateFieldTests(unittest.TestCase):
+    """titleImage, hero, stats, barIcon and progressStyle: accepted on /notify and /progress, bad values ignored."""
+
+    def tearDown(self):
+        for pid in ("t-ring", "t-large", "t-bad", "t-stats"):
+            post("/progress", {"id": pid, "dismiss": True})
+
+    def test_notify_with_every_new_field(self):
+        status, _ = post("/notify", {"title": "Charging", "titleImage": PNG, "hero": PNG, "barIcon": "\uE945",
+                                     "progressStyle": "ring", "duration": 1,
+                                     "stats": [{"value": "490", "unit": "km", "label": "3h left", "icon": "⚡"},
+                                               {"value": 45, "label": "charged", "icon": PNG}]})
+        self.assertEqual(status, 200)
+
+    def test_progress_ring(self):
+        self.assertEqual(post("/progress", {"id": "t-ring", "title": "Charging", "progress": 45,
+                                            "progressStyle": "ring"}), (200, {"ok": True}))
+        self.assertEqual(post("/progress", {"id": "t-ring", "progress": 60})[0], 200)  # keeps the ring
+
+    def test_progress_large_layout(self):
+        status, _ = post("/progress", {"id": "t-large", "title": "Charging", "image": PNG, "titleImage": PNG,
+                                       "hero": PNG, "progress": 45, "barIcon": PNG, "color": "#34C759",
+                                       "stats": [{"value": "490", "unit": "km", "label": "3h left"},
+                                                 {"value": "45%", "label": "charged"}]})
+        self.assertEqual(status, 200)
+        self.assertEqual(post("/progress", {"id": "t-large", "progress": 100})[0], 200)
+
+    def test_more_than_two_stats_are_fine(self):
+        stats = [{"value": str(i)} for i in range(5)]
+        self.assertEqual(post("/progress", {"id": "t-stats", "progress": 10, "stats": stats})[0], 200)
+
+    def test_bad_values_are_ignored(self):
+        for body in ({"stats": "490 km"}, {"stats": {"value": "1"}}, {"stats": [1, "x", None, {"unit": "km"}]},
+                     {"progressStyle": "donut"}, {"progressStyle": 3}, {"titleImage": 7}, {"hero": False},
+                     {"hero": "C:/does/not/exist.png"}, {"barIcon": []}, {"barIcon": "C:/does/not/exist.png"}):
+            with self.subTest(body=body):
+                self.assertEqual(post("/progress", {"id": "t-bad", "progress": 20, **body})[0], 200)
+                self.assertEqual(post("/notify", {"title": "x", "duration": 1, **body})[0], 200)
+
+    def test_long_title(self):
+        self.assertEqual(post("/notify", {"title": "A very long title " * 20, "duration": 1})[0], 200)
+
+
 class TimerTests(unittest.TestCase):
     def test_start_and_cancel(self):
         self.assertEqual(post("/timer", {"seconds": 60})[0], 200)

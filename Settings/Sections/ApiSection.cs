@@ -22,7 +22,7 @@ public sealed class ApiSection(SettingsStore store, Notifier notifier) : Setting
             Description = "Show a sample notification on the island",
             ButtonText = "Send",
             Run = () => notifier.Show("Hello from Settings", "Notifications look like this", "\uEA8F",
-                Notifier.Brush("AccentClaude")),
+                Notifier.Brush("AccentInfo")),
         };
     }
 }

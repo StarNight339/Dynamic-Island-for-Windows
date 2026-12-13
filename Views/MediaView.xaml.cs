@@ -2,8 +2,10 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Threading;
+using DynamicIsland.Core;
 
 namespace DynamicIsland.Views;
 
@@ -19,11 +21,16 @@ public partial class MediaView : IslandView
     public event Action? NextRequested;
     public event Action? PreviousRequested;
 
-    // Browsers often report no timeline; drop that row instead of leaving a gap. Lyrics add two lines.
-    public override Size ExpandedSize => new(400, (_duration > TimeSpan.Zero ? 180 : 150) + (_lyrics is null ? 0 : 52));
+    // PadExpanded 16 + header 56 + 14 + controls 52 + 20. Browsers often report no timeline; drop that row (14 + 16)
+    // instead of leaving a gap. Lyrics add two lines (14 + 27 + 4 + 17).
+    public override Size ExpandedSize =>
+        new(OpenWidth, 158 + (_duration > TimeSpan.Zero ? 30 : 0) + (_lyrics is null ? 0 : 62));
 
     // A little wider with lyrics, so the line being sung fits between artwork and equalizer.
-    public override Size CompactSize => new(_lyrics is null ? 300 : 360, 36);
+    public override Size CompactSize => new(_lyrics is null ? CompactWidth : 360, CompactHeight);
+
+    private ImageSource? _art;
+    private Color? _artColour;
 
     private readonly DispatcherTimer _lyricTick = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private Core.Lyrics? _lyrics;
@@ -34,8 +41,7 @@ public partial class MediaView : IslandView
     public MediaView()
     {
         InitializeComponent();
-        BuildBars(CompactBars, 3, 14);
-        BuildBars(ExpandedBars, 4, 20);
+        BuildBars(CompactBars, 4, 16);
         _tick.Tick += (_, _) => RenderTimeline();
         _lyricTick.Tick += (_, _) => RenderLyrics();
         // Only move while on the island; behind another activity (or gone) the bars would animate unseen forever.
@@ -61,6 +67,7 @@ public partial class MediaView : IslandView
         _lyrics = lyrics;
         _lyricIndex = -2;
         CompactLyric.Visibility = LyricsPanel.Visibility = lyrics is null ? Visibility.Collapsed : Visibility.Visible;
+        CompactTitle.Visibility = lyrics is null ? Visibility.Visible : Visibility.Collapsed;
         ApplyMotion();
         if (hadLyrics != (lyrics is not null)) OnLayoutChanged();
     }
@@ -95,15 +102,46 @@ public partial class MediaView : IslandView
 
     public void Update(string title, string artist, ImageSource? art, bool playing)
     {
-        TitleText.Text = string.IsNullOrWhiteSpace(title) ? "Unknown" : title;
+        TitleText.Text = CompactTitle.Text = string.IsNullOrWhiteSpace(title) ? "Unknown" : title;
         ArtistText.Text = artist;
         CompactArt.ImageSource = art;
         ExpandedArt.ImageSource = art;
+        if (!ReferenceEquals(art, _art)) TakeColourFrom(art);
         SetPlaying(playing);
         OnBubbleChanged();
     }
 
-    public override BubbleInfo Bubble => new("", (Brush)FindResource("AccentGreen"), CompactArt.ImageSource);
+    /// <summary>The colour of the album art (<see cref="DominantColour"/>), or the media default without usable art.</summary>
+    public override Color? Accent => _artColour ?? ThemeColour("AccentMediaDefault");
+
+    /// <summary>Reads the art's colour off the UI thread; a newer cover arriving meanwhile wins.</summary>
+    private async void TakeColourFrom(ImageSource? art)
+    {
+        _art = art;
+        Color? colour = null;
+        if (art is BitmapSource { IsFrozen: true } bitmap)
+        {
+            try
+            {
+                colour = await Task.Run(() => DominantColour.From(bitmap));
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException)
+            {
+                colour = null; // unreadable art: the default colour
+            }
+        }
+        else if (art is BitmapSource unfrozen)
+        {
+            colour = DominantColour.From(unfrozen); // can't cross threads; it's small
+        }
+        if (!ReferenceEquals(art, _art) || colour == _artColour) return;
+        _artColour = colour;
+        OnAccentChanged();
+        OnBubbleChanged();
+    }
+
+    public override BubbleInfo Bubble =>
+        new("", new SolidColorBrush(Accent ?? Colors.White), CompactArt.ImageSource);
 
     public void SetPlaying(bool playing)
     {
@@ -144,22 +182,24 @@ public partial class MediaView : IslandView
         DurationText.Text = FormatTime(_duration);
     }
 
+    /// <summary>The equalizer: thin rounded bars in the art's colour, 2 px apart.</summary>
     private void BuildBars(Panel host, int count, double height)
     {
         for (var i = 0; i < count; i++)
         {
             var scale = new ScaleTransform(1, 0.3);
-            host.Children.Add(new Rectangle
+            var bar = new Rectangle
             {
                 Width = 3,
                 Height = height,
                 RadiusX = 1.5,
                 RadiusY = 1.5,
-                Margin = new Thickness(1.5, 0, 1.5, 0),
-                Fill = (Brush)FindResource("AccentGreen"),
+                Margin = new Thickness(i == 0 ? 0 : 2, 0, 0, 0),
                 RenderTransformOrigin = new Point(0.5, 0.5),
                 RenderTransform = scale,
-            });
+            };
+            bar.SetResourceReference(Shape.FillProperty, "AccentActive");
+            host.Children.Add(bar);
             _bars.Add(scale);
         }
     }

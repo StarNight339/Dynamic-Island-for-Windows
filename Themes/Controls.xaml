@@ -1,9 +1,17 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <!-- Keyed (never implicit) styles for settings editors, shared by the quick panel and the settings window.
-         App-level brushes/fonts are DynamicResource because this dictionary is merged before they are defined. -->
+         Built from the tokens in Tokens.xaml (Panels.dc.html): switch green when on, slider and selected chip in the
+         info blue, everything else on subtle white washes. App-level brushes/fonts and tokens are DynamicResource
+         because this dictionary is parsed on its own, before the app's own resources exist. -->
 
-    <!-- iOS-style switch -->
+    <!-- Subtle washes shared by the editors below. -->
+    <SolidColorBrush x:Key="ControlFill" Color="#1AFFFFFF" />
+    <SolidColorBrush x:Key="ControlFillHover" Color="#29FFFFFF" />
+    <SolidColorBrush x:Key="ControlFillPressed" Color="#12FFFFFF" />
+    <SolidColorBrush x:Key="ControlTrack" Color="#2EFFFFFF" />
+
+    <!-- iOS-style switch: grey track, green (#34C759) when on, white knob that springs across. -->
     <Style x:Key="ToggleSwitch" TargetType="CheckBox">
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Focusable" Value="False" />
@@ -52,7 +60,7 @@
                             </Trigger.ExitActions>
                         </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Knob" Property="Opacity" Value="0.9" />
+                            <Setter TargetName="Knob" Property="Opacity" Value="0.92" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.4" />
@@ -63,7 +71,7 @@
         </Setter>
     </Style>
 
-    <!-- Slider: thin track, filled part in accent, white knob -->
+    <!-- Slider: thin track, filled part in the info blue, white knob -->
     <Style x:Key="SliderFill" TargetType="RepeatButton">
         <Setter Property="Focusable" Value="False" />
         <Setter Property="IsTabStop" Value="False" />
@@ -84,14 +92,20 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Thumb">
                     <Grid Width="20" Height="20" Background="Transparent">
-                        <Ellipse Fill="#FF3A3A3C" />
-                        <Ellipse x:Name="Core" Width="10" Height="10" Fill="#FF0A84FF" RenderTransformOrigin="0.5,0.5" />
+                        <Ellipse x:Name="Knob" Fill="White" RenderTransformOrigin="0.5,0.5" />
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Core" Property="RenderTransform">
+                            <Setter TargetName="Knob" Property="RenderTransform">
                                 <Setter.Value>
-                                    <ScaleTransform ScaleX="1.25" ScaleY="1.25" />
+                                    <ScaleTransform ScaleX="1.1" ScaleY="1.1" />
+                                </Setter.Value>
+                            </Setter>
+                        </Trigger>
+                        <Trigger Property="IsDragging" Value="True">
+                            <Setter TargetName="Knob" Property="RenderTransform">
+                                <Setter.Value>
+                                    <ScaleTransform ScaleX="1.15" ScaleY="1.15" />
                                 </Setter.Value>
                             </Setter>
                         </Trigger>
@@ -107,11 +121,11 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Slider">
-                    <Grid Height="24">
-                        <Border Height="4" CornerRadius="2" Background="#33FFFFFF" VerticalAlignment="Center" />
+                    <Grid x:Name="Root" Height="24" Background="Transparent">
+                        <Border Height="4" CornerRadius="2" Background="{DynamicResource ControlTrack}" VerticalAlignment="Center" />
                         <Track x:Name="PART_Track">
                             <Track.DecreaseRepeatButton>
-                                <RepeatButton Style="{StaticResource SliderFill}" Background="#FF0A84FF"
+                                <RepeatButton Style="{StaticResource SliderFill}" Background="{DynamicResource AccentInfo}"
                                               Command="Slider.DecreaseLarge" />
                             </Track.DecreaseRepeatButton>
                             <Track.IncreaseRepeatButton>
@@ -123,6 +137,11 @@
                             </Track.Thumb>
                         </Track>
                     </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Root" Property="Opacity" Value="0.4" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -131,24 +150,28 @@
     <Style x:Key="SettingsTextBox" TargetType="TextBox">
         <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
         <Setter Property="CaretBrush" Value="{DynamicResource TextPrimary}" />
-        <Setter Property="SelectionBrush" Value="#FF0A84FF" />
-        <Setter Property="FontSize" Value="13" />
-        <Setter Property="Padding" Value="8,5" />
+        <Setter Property="SelectionBrush" Value="{DynamicResource AccentInfo}" />
+        <Setter Property="FontSize" Value="{DynamicResource FontBody}" />
+        <Setter Property="Padding" Value="10,0" />
+        <Setter Property="MinHeight" Value="30" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TextBox">
-                    <Border x:Name="Box" CornerRadius="6" Background="#14FFFFFF" BorderBrush="#1FFFFFFF" BorderThickness="1"
-                            Padding="{TemplateBinding Padding}">
+                    <Border x:Name="Box" CornerRadius="{DynamicResource RadiusS}" Background="{DynamicResource ControlFill}"
+                            BorderBrush="Transparent" BorderThickness="1" Padding="{TemplateBinding Padding}">
                         <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Box" Property="Background" Value="#1FFFFFFF" />
+                            <Setter TargetName="Box" Property="Background" Value="{DynamicResource ControlFillHover}" />
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="Box" Property="BorderBrush" Value="#FF0A84FF" />
-                            <Setter TargetName="Box" Property="Background" Value="#0AFFFFFF" />
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource AccentInfo}" />
+                            <Setter TargetName="Box" Property="Background" Value="{DynamicResource ControlFillPressed}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.4" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -159,8 +182,8 @@
     <!-- Read-only value that can still be selected and copied -->
     <Style x:Key="InfoText" TargetType="TextBox">
         <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
-        <Setter Property="SelectionBrush" Value="#FF0A84FF" />
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="SelectionBrush" Value="{DynamicResource AccentInfo}" />
+        <Setter Property="FontSize" Value="{DynamicResource FontBody}" />
         <Setter Property="MaxWidth" Value="380" />
         <Setter Property="Template">
             <Setter.Value>
@@ -171,25 +194,31 @@
         </Setter>
     </Style>
 
+    <!-- Pill text button on a subtle wash -->
     <Style x:Key="SettingsButton" TargetType="Button">
         <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
-        <Setter Property="FontSize" Value="13" />
-        <Setter Property="Padding" Value="16,6" />
+        <Setter Property="FontSize" Value="{DynamicResource FontBody}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Height" Value="30" />
+        <Setter Property="Padding" Value="16,0" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Focusable" Value="False" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bg" CornerRadius="6" Background="#1AFFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1"
+                    <Border x:Name="Bg" CornerRadius="{DynamicResource RadiusFull}" Background="{DynamicResource ControlFill}"
                             Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bg" Property="Background" Value="#2BFFFFFF" />
+                            <Setter TargetName="Bg" Property="Background" Value="{DynamicResource ControlFillHover}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="Bg" Property="Background" Value="#14FFFFFF" />
+                            <Setter TargetName="Bg" Property="Background" Value="{DynamicResource ControlFillPressed}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.4" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -200,34 +229,38 @@
     <Style x:Key="SettingsIconButton" TargetType="Button" BasedOn="{StaticResource SettingsButton}">
         <Setter Property="FontFamily" Value="{DynamicResource IconFont}" />
         <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="Normal" />
         <Setter Property="Width" Value="30" />
         <Setter Property="Height" Value="30" />
         <Setter Property="Padding" Value="0" />
     </Style>
 
-    <!-- One option of a ChoiceItem (theme preset, effect, font); the checked one is filled with the accent blue. -->
+    <!-- One option of a ChoiceItem (theme preset, effect, font); the checked one is filled with the info blue. -->
     <Style x:Key="ChoiceChip" TargetType="RadioButton">
         <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontSize" Value="{DynamicResource FontBody}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Height" Value="30" />
         <Setter Property="Padding" Value="14,0" />
-        <Setter Property="Margin" Value="0,0,6,6" />
+        <Setter Property="Margin" Value="0,0,8,8" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Focusable" Value="False" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Border x:Name="Bg" CornerRadius="15" Background="#1FFFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1"
-                            Padding="{TemplateBinding Padding}">
+                    <Border x:Name="Bg" CornerRadius="15" Background="{DynamicResource ControlFill}" Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bg" Property="Background" Value="#33FFFFFF" />
+                            <Setter TargetName="Bg" Property="Background" Value="{DynamicResource ControlFillHover}" />
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Bg" Property="Background" Value="#FF0A84FF" />
-                            <Setter TargetName="Bg" Property="BorderBrush" Value="#FF0A84FF" />
+                            <Setter TargetName="Bg" Property="Background" Value="{DynamicResource AccentInfo}" />
+                            <Setter Property="Foreground" Value="White" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.4" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -237,12 +270,13 @@
 
     <!-- Removable value chip (timer presets, battery levels) -->
     <Style x:Key="ValueChip" TargetType="Border">
-        <Setter Property="Background" Value="#1FFFFFFF" />
+        <Setter Property="Background" Value="{DynamicResource ControlFill}" />
         <Setter Property="CornerRadius" Value="15" />
         <Setter Property="Height" Value="30" />
-        <Setter Property="Padding" Value="12,0,4,0" />
-        <Setter Property="Margin" Value="0,0,6,6" />
-        <Setter Property="TextElement.FontSize" Value="13" />
+        <Setter Property="Padding" Value="14,0,4,0" />
+        <Setter Property="Margin" Value="0,0,8,8" />
+        <Setter Property="TextElement.FontSize" Value="{DynamicResource FontBody}" />
+        <Setter Property="TextElement.FontWeight" Value="SemiBold" />
     </Style>
 
     <Style x:Key="ChipRemoveButton" TargetType="Button">
@@ -262,7 +296,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bg" Property="Background" Value="#26FFFFFF" />
+                            <Setter TargetName="Bg" Property="Background" Value="{DynamicResource ControlFillHover}" />
                             <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
                         </Trigger>
                     </ControlTemplate.Triggers>

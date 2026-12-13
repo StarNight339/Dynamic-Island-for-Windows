@@ -2,33 +2,40 @@
                   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                   xmlns:local="clr-namespace:DynamicIsland.Views">
-    <!-- Right-click panel: one slim strip of round icon buttons. The timer button folds out its presets below. -->
+    <!-- Right-click panel: one strip of round buttons, each on a soft wash of its feature's colour (timer orange,
+         shelf yellow, exit red; hide and settings neutral). The timer folds out its presets underneath. -->
     <Grid>
         <Grid x:Name="CompactRoot" />
 
-        <StackPanel x:Name="ExpandedRoot" Margin="12,10,12,10" Visibility="Collapsed">
-            <StackPanel x:Name="Strip" Orientation="Horizontal" HorizontalAlignment="Center">
-                <Button x:Name="TimerButton" Style="{StaticResource IslandButton}" Foreground="{DynamicResource AccentOrange}"
-                        Content="&#xE916;" ToolTip="Timer" Click="Timer_Click" />
-                <Button Style="{StaticResource IslandButton}" Content="&#xED1A;" Margin="8,0,0,0"
+        <StackPanel x:Name="ExpandedRoot" Margin="16,12,16,16" Visibility="Collapsed">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                <Button x:Name="TimerButton" Style="{StaticResource IslandButton}" Width="44" Height="44" FontSize="20"
+                        Foreground="{DynamicResource AccentTimer}" Content="&#xE916;" ToolTip="Timer" Click="Timer_Click" />
+                <Button Style="{StaticResource IslandButton}" Width="44" Height="44" FontSize="20"
+                        Margin="10,0,0,0" Background="{DynamicResource SurfaceHover}" Content="&#xED1A;"
                         ToolTip="Hide island (Ctrl+Alt+H) — important notifications still show" Click="Hide_Click" />
-                <Grid x:Name="ShelfSlot" Margin="8,0,0,0">
-                    <Button Style="{StaticResource IslandButton}" Content="&#xE8B7;" ToolTip="File shelf" Click="Shelf_Click" />
+                <Grid x:Name="ShelfSlot" Margin="10,0,0,0">
+                    <Button x:Name="ShelfButton" Style="{StaticResource IslandButton}" Width="44" Height="44" FontSize="20"
+                            Foreground="{DynamicResource AccentShelf}" Content="&#xE8A5;" ToolTip="File shelf"
+                            Click="Shelf_Click" />
                     <!-- How many files are on the shelf. -->
-                    <Border x:Name="ShelfBadge" HorizontalAlignment="Right" VerticalAlignment="Top" MinWidth="16" Height="16"
-                            CornerRadius="8" Padding="4,0" Background="{DynamicResource AccentOrange}" IsHitTestVisible="False">
-                        <TextBlock x:Name="ShelfCount" FontSize="10" FontWeight="SemiBold" Foreground="Black"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Border x:Name="ShelfBadge" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-2,-2,0"
+                            MinWidth="18" Height="18" Padding="5,0" CornerRadius="{DynamicResource RadiusFull}"
+                            Background="{DynamicResource AccentShelf}" IsHitTestVisible="False">
+                        <TextBlock x:Name="ShelfCount" FontSize="{DynamicResource FontCaption}" FontWeight="Bold"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" TextTrimming="None" />
                     </Border>
                 </Grid>
-                <Button Style="{StaticResource IslandButton}" Content="&#xE713;" Margin="8,0,0,0" ToolTip="Settings"
+                <Button x:Name="SettingsButton" Style="{StaticResource IslandButton}" Width="44" Height="44" FontSize="20"
+                        Margin="10,0,0,0" Background="{DynamicResource SurfaceHover}" Content="&#xE713;" ToolTip="Settings"
                         Click="Settings_Click" />
-                <Button Style="{StaticResource IslandButton}" Content="&#xE7E8;" Margin="8,0,0,0"
-                        Foreground="{DynamicResource AccentRed}" ToolTip="Exit" Click="Exit_Click" />
+                <Button x:Name="ExitButton" Style="{StaticResource IslandButton}" Width="44" Height="44" FontSize="20"
+                        Margin="10,0,0,0" Foreground="{DynamicResource AccentRed}" Content="&#xE7E8;" ToolTip="Exit"
+                        Click="Exit_Click" />
             </StackPanel>
 
             <!-- Timer presets, shown after clicking the timer button. -->
-            <WrapPanel x:Name="TimerChips" HorizontalAlignment="Center" Margin="0,8,0,0" Visibility="Collapsed" />
+            <WrapPanel x:Name="TimerChips" HorizontalAlignment="Center" Margin="0,12,0,0" Visibility="Collapsed" />
         </StackPanel>
     </Grid>
 </local:IslandView>

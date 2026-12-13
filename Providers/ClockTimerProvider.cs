@@ -6,7 +6,7 @@ using DynamicIsland.Views;
 
 namespace DynamicIsland.Providers;
 
-/// <summary>Countdown timer. The clock itself lives in <see cref="ClockView"/> (the idle island).</summary>
+/// <summary>Countdown timer, started from the quick panel or the API. The clock itself is <see cref="ClockView"/> (the idle island).</summary>
 public sealed class ClockTimerProvider
 {
     private const string Id = "timer";
@@ -22,7 +22,7 @@ public sealed class ClockTimerProvider
 
     public bool IsRunning => _tick.IsEnabled;
 
-    public ClockTimerProvider(ActivityManager activities, Notifier notifier, ClockView clock, SettingsStore settings)
+    public ClockTimerProvider(ActivityManager activities, Notifier notifier, SettingsStore settings)
     {
         _activities = activities;
         _notifier = notifier;
@@ -36,12 +36,6 @@ public sealed class ClockTimerProvider
             _endsAt += TimeSpan.FromMinutes(1);
             _total += TimeSpan.FromMinutes(1);
             _view.SetRemaining(_endsAt - DateTime.UtcNow, _total);
-        };
-        clock.TimerRequested += minutes => Start(TimeSpan.FromMinutes(minutes));
-        clock.SetTimerPresets(settings.Get<TimerSettings>().Presets);
-        settings.Changed += id =>
-        {
-            if (id == TimerSettings.SectionId) clock.SetTimerPresets(settings.Get<TimerSettings>().Presets);
         };
     }
 

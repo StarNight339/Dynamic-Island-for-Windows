@@ -43,6 +43,39 @@ public sealed class SettingsStoreTests : IDisposable
     });
 
     [Fact]
+    public void Activity_colours_default_on_at_forty_percent() => Sta.Run(() =>
+    {
+        var theme = new SettingsStore(FilePath).Get<ThemeSettings>();
+        Assert.True(theme.ActivityColours);
+        Assert.Equal(0.4, theme.ColourStrength);
+    });
+
+    [Fact]
+    public void Activity_colours_round_trip() => Sta.Run(() =>
+    {
+        var store = new SettingsStore(FilePath);
+        var theme = store.Get<ThemeSettings>();
+        theme.ActivityColours = false;
+        theme.ColourStrength = 0.75;
+        store.Save<ThemeSettings>();
+        store.Flush();
+
+        var reloaded = new SettingsStore(FilePath).Get<ThemeSettings>();
+        Assert.False(reloaded.ActivityColours);
+        Assert.Equal(0.75, reloaded.ColourStrength);
+    });
+
+    [Theory]
+    [InlineData("1.5", 1.0)]
+    [InlineData("-0.2", 0.0)]
+    public void Colour_strength_is_clamped_on_load(string json, double expected) => Sta.Run(() =>
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(FilePath, $$"""{ "theme": { "colourStrength": {{json}} } }""");
+        Assert.Equal(expected, new SettingsStore(FilePath).Get<ThemeSettings>().ColourStrength);
+    });
+
+    [Fact]
     public void Get_returns_the_same_instance() => Sta.Run(() =>
     {
         var store = new SettingsStore(FilePath);

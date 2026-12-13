@@ -1,47 +1,73 @@
 <local:IslandView x:Class="DynamicIsland.Views.ClaudeView"
                   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                  xmlns:local="clr-namespace:DynamicIsland.Views">
+                  xmlns:local="clr-namespace:DynamicIsland.Views"
+                  xmlns:parts="clr-namespace:DynamicIsland.Views.Parts">
+    <!-- A Claude Code session: the spark spins in Claude's colour while it works, a green check when it's done
+         (AccentActive follows the phase). -->
     <Grid>
-        <Grid x:Name="CompactRoot" Margin="12,0,14,0">
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
-                <TextBlock x:Name="CompactSpark" Text="✳" FontFamily="Segoe UI Symbol" FontSize="17"
-                           Foreground="{DynamicResource AccentClaude}" RenderTransformOrigin="0.5,0.55" TextTrimming="None">
-                    <TextBlock.RenderTransform>
-                        <RotateTransform x:Name="CompactSpin" />
-                    </TextBlock.RenderTransform>
-                </TextBlock>
-                <TextBlock x:Name="CompactLabel" FontSize="13" FontWeight="SemiBold" Margin="8,0,0,0"
-                           VerticalAlignment="Center" MaxWidth="170" />
-            </StackPanel>
-            <TextBlock x:Name="CompactElapsed" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Right"
-                       VerticalAlignment="Center" Foreground="{DynamicResource AccentClaude}" />
-        </Grid>
+        <!-- Compact: spark / check · label · elapsed. -->
+        <parts:CompactRow x:Name="CompactRoot">
+            <parts:CompactRow.Leading>
+                <Grid>
+                    <TextBlock x:Name="CompactSpark" Text="✳" FontFamily="Segoe UI Symbol" FontSize="17" TextTrimming="None"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.55"
+                               Foreground="{DynamicResource AccentActive}">
+                        <TextBlock.RenderTransform>
+                            <RotateTransform x:Name="CompactSpin" />
+                        </TextBlock.RenderTransform>
+                    </TextBlock>
+                    <TextBlock x:Name="CompactCheck" Style="{StaticResource Icon}" Text="&#xE73E;" FontSize="16"
+                               HorizontalAlignment="Center" Foreground="{DynamicResource AccentActive}" Visibility="Collapsed" />
+                </Grid>
+            </parts:CompactRow.Leading>
+            <parts:CompactRow.Label>
+                <TextBlock x:Name="CompactLabel" Style="{DynamicResource Text.BodyStrong}" TextWrapping="NoWrap" />
+            </parts:CompactRow.Label>
+            <parts:CompactRow.Trailing>
+                <TextBlock x:Name="CompactElapsed" Style="{DynamicResource Text.BodyStrong}" FontWeight="Bold"
+                           Foreground="{DynamicResource AccentActive}" />
+            </parts:CompactRow.Trailing>
+        </parts:CompactRow>
 
-        <Grid x:Name="ExpandedRoot" Margin="18,16,20,16" Visibility="Collapsed">
+        <!-- Open: badge · title + elapsed, project, what it's doing, busy bar. -->
+        <Grid x:Name="ExpandedRoot" Margin="{DynamicResource PadExpanded}" Visibility="Collapsed">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <Border Width="44" Height="44" CornerRadius="12" Background="#33D97757" VerticalAlignment="Top">
-                <TextBlock x:Name="Spark" Text="✳" FontFamily="Segoe UI Symbol" FontSize="24" TextTrimming="None"
-                           Foreground="{DynamicResource AccentClaude}" HorizontalAlignment="Center"
-                           VerticalAlignment="Center" RenderTransformOrigin="0.5,0.55">
-                    <TextBlock.RenderTransform>
-                        <RotateTransform x:Name="Spin" />
-                    </TextBlock.RenderTransform>
-                </TextBlock>
+            <Border Width="48" Height="48" CornerRadius="{DynamicResource RadiusM}" VerticalAlignment="Top"
+                    Background="{DynamicResource AccentActiveSoft}">
+                <Grid>
+                    <TextBlock x:Name="Spark" Text="✳" FontFamily="Segoe UI Symbol" FontSize="26" TextTrimming="None"
+                               Foreground="{DynamicResource AccentActive}" HorizontalAlignment="Center"
+                               VerticalAlignment="Center" RenderTransformOrigin="0.5,0.55">
+                        <TextBlock.RenderTransform>
+                            <RotateTransform x:Name="Spin" />
+                        </TextBlock.RenderTransform>
+                    </TextBlock>
+                    <TextBlock x:Name="Check" Style="{StaticResource Icon}" Text="&#xE73E;" FontSize="24"
+                               HorizontalAlignment="Center" Foreground="{DynamicResource AccentActive}" Visibility="Collapsed" />
+                </Grid>
             </Border>
-            <StackPanel Grid.Column="1" Margin="14,1,8,0">
-                <TextBlock x:Name="TitleText" FontSize="15" FontWeight="SemiBold" />
-                <TextBlock x:Name="ProjectText" FontSize="12" Foreground="{DynamicResource TextSecondary}" Margin="0,1,0,0" />
-                <TextBlock x:Name="DetailText" FontSize="13" Margin="0,6,0,0" TextWrapping="Wrap" MaxHeight="36" />
+            <StackPanel Grid.Column="1" Margin="14,0,0,0">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="TitleText" Style="{DynamicResource Text.Headline}" TextWrapping="NoWrap" />
+                    <TextBlock x:Name="Elapsed" Grid.Column="1" Style="{DynamicResource Text.BodyStrong}" FontWeight="Bold"
+                               Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentActive}" />
+                </Grid>
+                <TextBlock x:Name="ProjectText" Style="{DynamicResource Text.Caption}" Margin="0,2,0,0"
+                           Foreground="{DynamicResource TextSecondary}" />
+                <!-- At most two lines. -->
+                <TextBlock x:Name="DetailText" Style="{DynamicResource Text.Body}" Margin="0,6,0,0" TextWrapping="Wrap"
+                           LineStackingStrategy="BlockLineHeight" LineHeight="17" MaxHeight="34" />
                 <!-- Claude gives no ETA, so "working" is an indeterminate bar. -->
-                <local:IndeterminateBar x:Name="WorkingBar" Margin="0,10,0,0" Foreground="{DynamicResource AccentClaude}" />
+                <local:IndeterminateBar x:Name="WorkingBar" Margin="0,10,0,0" Foreground="{DynamicResource AccentActive}" />
             </StackPanel>
-            <TextBlock x:Name="Elapsed" Grid.Column="2" FontSize="13" FontWeight="SemiBold"
-                       Foreground="{DynamicResource AccentClaude}" VerticalAlignment="Top" />
         </Grid>
     </Grid>
 </local:IslandView>

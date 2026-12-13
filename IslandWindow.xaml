@@ -1,19 +1,22 @@
 <Window x:Class="DynamicIsland.IslandWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:DynamicIsland"
         Title="Dynamic Island"
-        Width="560" Height="240"
+        Width="600" Height="360"
         WindowStyle="None" AllowsTransparency="True" Background="{x:Null}"
         ResizeMode="NoResize" Topmost="True" ShowInTaskbar="False" ShowActivated="False"
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Display"
         TextElement.FontFamily="{DynamicResource UiFont}" TextElement.Foreground="{DynamicResource TextPrimary}">
-    <!-- Fully transparent pixels of a layered window are click-through, so only the black island catches the mouse. -->
+    <!-- Fully transparent pixels of a layered window are click-through, so only the island itself catches the mouse. -->
     <Grid x:Name="Root">
-        <!-- TuckScale / TuckShift: hiding shrinks the island into a dot about the capsule's centre, which then pops
+        <!-- Flush with the top of the window (the top of the work area): the floating capsule's gap under the screen
+             edge is part of the notch shape (NotchGeometry), so attached it hangs right from the edge.
+             TuckScale / TuckShift: hiding shrinks the island into a dot about the capsule's centre, which then pops
              away (see DotHide / LayoutDot).
              No layout rounding for the shapes: the springs move them by fractions of a pixel each frame, and
              snapping to whole pixels makes slow motion step. The content (Host) keeps it for crisp text. -->
-        <Grid x:Name="Island" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,6,0,0"
+        <Grid x:Name="Island" HorizontalAlignment="Center" VerticalAlignment="Top"
               RenderTransformOrigin="0.5,0" UseLayoutRounding="False"
               MouseEnter="Island_MouseEnter" MouseLeave="Island_MouseLeave" MouseMove="Island_MouseMove"
               MouseRightButtonUp="Island_MouseRightButtonUp"
@@ -30,7 +33,7 @@
             <Canvas HorizontalAlignment="Center" VerticalAlignment="Top" Width="0" Height="0">
                 <Path x:Name="Bridge" Fill="Black" Visibility="Collapsed" IsHitTestVisible="False" />
             </Canvas>
-            <!-- The runner-up activity, split off beside the capsule. -->
+            <!-- The runner-up activity, split off beside the capsule, washed in its own colour. -->
             <Border x:Name="Bubble" Background="Black" HorizontalAlignment="Center" VerticalAlignment="Top"
                     Width="36" Height="36" CornerRadius="18" Visibility="Collapsed" RenderTransformOrigin="0.5,0.5">
                 <Border.RenderTransform>
@@ -40,6 +43,7 @@
                     </TransformGroup>
                 </Border.RenderTransform>
                 <Grid>
+                    <Ellipse x:Name="BubbleTint" Visibility="Collapsed" IsHitTestVisible="False" />
                     <Ellipse x:Name="BubbleArt" Margin="5" Visibility="Collapsed" />
                     <TextBlock x:Name="BubbleIcon" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Grid>
@@ -51,63 +55,76 @@
                     <TranslateTransform x:Name="MainShift" />
                 </Grid.RenderTransform>
 
-                <!-- The black capsule (container): size and corners spring on their own; squash & stretch and
-                     parallax move only the container layers, never the content, so text keeps its proportions. -->
-                <Border x:Name="Pill" Background="Black" HorizontalAlignment="Center" VerticalAlignment="Top"
-                        RenderTransformOrigin="0.5,0">
-                    <Border.RenderTransform>
+                <!-- The capsule / notch (container), drawn in layers that share one outline (NotchGeometry, rebuilt
+                     every frame): base fill, the activity's colour wash, grain, glass. Size, corners and attach
+                     spring on their own; squash & stretch (about the top edge, which stays flush) and parallax move
+                     only the container layers, never the content, so text keeps its proportions. -->
+                <local:NotchLayer x:Name="Pill" Fill="Black" HorizontalAlignment="Center" VerticalAlignment="Top"
+                                  RenderTransformOrigin="0.5,0">
+                    <local:NotchLayer.RenderTransform>
                         <TransformGroup x:Name="PillTransform">
                             <ScaleTransform x:Name="PillSquash" />
                             <TranslateTransform x:Name="PillParallax" />
                         </TransformGroup>
-                    </Border.RenderTransform>
-                </Border>
-                <!-- Theme overlays, sized with the capsule every frame: "mossy" grain and the glass layer. -->
-                <Border x:Name="PillTexture" HorizontalAlignment="Center" VerticalAlignment="Top" IsHitTestVisible="False"
-                        Visibility="Collapsed" />
-                <!-- Glass (iOS style): a rim of light that's brightest at the top-left and bottom-right edges, a soft
-                     highlight across the top and a faint reflected glow at the bottom. Both follow the tilt. -->
-                <Border x:Name="PillSheen" HorizontalAlignment="Center" VerticalAlignment="Top" IsHitTestVisible="False"
-                        Visibility="Collapsed" BorderThickness="1">
-                    <Border.BorderBrush>
+                    </local:NotchLayer.RenderTransform>
+                </local:NotchLayer>
+                <!-- Accent wash: the shown activity's colour over the base, crossfading when it changes. -->
+                <local:NotchLayer x:Name="PillTint" HorizontalAlignment="Center" VerticalAlignment="Top"
+                                  IsHitTestVisible="False" Visibility="Collapsed" />
+                <!-- Theme overlays: "mossy" grain and the glass layer. -->
+                <local:NotchLayer x:Name="PillTexture" HorizontalAlignment="Center" VerticalAlignment="Top"
+                                  IsHitTestVisible="False" Visibility="Collapsed" />
+                <!-- Glass (iOS style): a rim of light that's brightest at the top-left and bottom-right edges (never
+                     along the screen edge once attached), a soft highlight across the top and a faint reflected glow
+                     at the bottom. Both follow the tilt. -->
+                <local:NotchLayer x:Name="PillSheen" HorizontalAlignment="Center" VerticalAlignment="Top"
+                                  IsHitTestVisible="False" Visibility="Collapsed">
+                    <local:NotchLayer.Rim>
                         <LinearGradientBrush x:Name="RimBrush" StartPoint="0,0" EndPoint="1,1">
                             <GradientStop Color="#99FFFFFF" Offset="0" />
                             <GradientStop Color="#1FFFFFFF" Offset="0.3" />
                             <GradientStop Color="#0DFFFFFF" Offset="0.62" />
                             <GradientStop Color="#59FFFFFF" Offset="1" />
                         </LinearGradientBrush>
-                    </Border.BorderBrush>
-                    <Border.Background>
+                    </local:NotchLayer.Rim>
+                    <local:NotchLayer.Fill>
                         <LinearGradientBrush x:Name="SheenBrush" StartPoint="0.5,0" EndPoint="0.5,1">
                             <GradientStop Color="#38FFFFFF" Offset="0" />
                             <GradientStop Color="#0CFFFFFF" Offset="0.42" />
                             <GradientStop Color="#00FFFFFF" Offset="0.62" />
                             <GradientStop Color="#12FFFFFF" Offset="1" />
                         </LinearGradientBrush>
-                    </Border.Background>
-                </Border>
+                    </local:NotchLayer.Fill>
+                </local:NotchLayer>
 
-                <!-- Morphing: a snapshot of the outgoing content that blurs and fades out over the new one. -->
-                <Image x:Name="Ghost" HorizontalAlignment="Center" VerticalAlignment="Top" Stretch="Fill"
-                       IsHitTestVisible="False" Visibility="Collapsed" RenderTransformOrigin="0.5,0.3">
-                    <Image.RenderTransform>
-                        <ScaleTransform x:Name="GhostScale" />
-                    </Image.RenderTransform>
-                </Image>
+                <!-- The content hangs from the notch's top edge (ContentDrop follows it down to the floating gap). -->
+                <Grid VerticalAlignment="Top">
+                    <Grid.RenderTransform>
+                        <TranslateTransform x:Name="ContentDrop" />
+                    </Grid.RenderTransform>
 
-                <!-- Content is laid out at its final size and revealed by clipping (Host) to the capsule.
-                     HostInner carries the pop-in scale and the parallax tilt, inside the clip. -->
-                <Border x:Name="Host" HorizontalAlignment="Center" VerticalAlignment="Top" UseLayoutRounding="True">
-                    <ContentControl x:Name="HostInner" Focusable="False" RenderTransformOrigin="0.5,0.3">
-                        <ContentControl.RenderTransform>
-                            <TransformGroup>
-                                <ScaleTransform x:Name="HostScale" />
-                                <SkewTransform x:Name="HostSkew" />
-                                <TranslateTransform x:Name="HostParallax" />
-                            </TransformGroup>
-                        </ContentControl.RenderTransform>
-                    </ContentControl>
-                </Border>
+                    <!-- Morphing: a snapshot of the outgoing content that blurs and fades out over the new one. -->
+                    <Image x:Name="Ghost" HorizontalAlignment="Center" VerticalAlignment="Top" Stretch="Fill"
+                           IsHitTestVisible="False" Visibility="Collapsed" RenderTransformOrigin="0.5,0.3">
+                        <Image.RenderTransform>
+                            <ScaleTransform x:Name="GhostScale" />
+                        </Image.RenderTransform>
+                    </Image>
+
+                    <!-- Content is laid out at its final size and revealed by clipping (Host) to the capsule's body
+                         (never the ears). HostInner carries the pop-in scale and the parallax tilt, inside the clip. -->
+                    <Border x:Name="Host" HorizontalAlignment="Center" VerticalAlignment="Top" UseLayoutRounding="True">
+                        <ContentControl x:Name="HostInner" Focusable="False" RenderTransformOrigin="0.5,0.3">
+                            <ContentControl.RenderTransform>
+                                <TransformGroup>
+                                    <ScaleTransform x:Name="HostScale" />
+                                    <SkewTransform x:Name="HostSkew" />
+                                    <TranslateTransform x:Name="HostParallax" />
+                                </TransformGroup>
+                            </ContentControl.RenderTransform>
+                        </ContentControl>
+                    </Border>
+                </Grid>
             </Grid>
         </Grid>
     </Grid>

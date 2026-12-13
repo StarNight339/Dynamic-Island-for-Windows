@@ -19,6 +19,9 @@ namespace DynamicIsland.Providers;
 ///   POST /visibility {"hidden"?}  true hides the island, false shows it, omitted toggles
 ///   POST /progress {"id"?, "progress" (0-100), "title"?, "body"?, "icon"?, "image"?, "color"?, "dismiss"?}
 ///                  same id updates the bar in place; omitted fields keep their value; 100 finishes it
+///   Both /notify and /progress also take "titleImage", "hero", "stats" ([{value, unit?, label?, icon?}], 2 used),
+///   "barIcon" (glyph or picture) and "progressStyle" ("bar" | "ring"); hero or stats open the large layout.
+///   Pictures (image, titleImage, hero, picture icons) all go through ImageLoader, before the UI thread is involved.
 /// </summary>
 public sealed class HttpApiProvider(
     int port,
@@ -121,24 +124,14 @@ public sealed class HttpApiProvider(
 
     private async Task<Action> NotifyActionAsync(JsonElement json)
     {
-        var title = Str(json, "title") ?? "Notification";
-        var body = Str(json, "body") ?? Str(json, "message");
-        var icon = Str(json, "icon") ?? "\uEA8F";
-        var color = Str(json, "color");
-        var seconds = Num(json, "duration") ?? 5;
-        var important = IsImportant(json);
-        var image = await ImageLoader.LoadAsync(Str(json, "image"));
-        return () => notifier.Show(title, body, icon, Notifier.ParseBrush(color, Notifier.Brush("AccentClaude")), seconds, image,
-            important);
+        var request = ApiItemRequest.ParseNotify(json);
+        var content = await request.LoadAsync(); // pictures load here, off the UI thread
+        var seconds = request.Duration ?? ApiItemRequest.DefaultNotifySeconds;
+        return () => notifier.Show(content, seconds);
     }
 
     /// <summary>"priority": "high" / "urgent" / "critical" (or a number ≥ 2), or "important": true.</summary>
-    internal static bool IsImportant(JsonElement json)
-    {
-        if (Bool(json, "important")) return true;
-        if (Str(json, "priority")?.Trim().ToLowerInvariant() is "high" or "urgent" or "critical") return true;
-        return Num(json, "priority") >= 2;
-    }
+    internal static bool IsImportant(JsonElement json) => ApiItemRequest.IsImportant(json) == true;
 
     private Action VisibilityAction(JsonElement json)
     {
@@ -151,19 +144,19 @@ public sealed class HttpApiProvider(
 
     private Action ClaudeAction(JsonElement json)
     {
-        var evt = Str(json, "hook_event_name") ?? Str(json, "event") ?? "";
-        var sessionId = Str(json, "session_id");
-        var cwd = Str(json, "cwd");
-        var message = Str(json, "message");
-        var tool = Str(json, "tool_name");
-        var prompt = Str(json, "prompt");
-        var project = Str(json, "project");
+        var evt = ApiJson.Str(json, "hook_event_name") ?? ApiJson.Str(json, "event") ?? "";
+        var sessionId = ApiJson.Str(json, "session_id");
+        var cwd = ApiJson.Str(json, "cwd");
+        var message = ApiJson.Str(json, "message");
+        var tool = ApiJson.Str(json, "tool_name");
+        var prompt = ApiJson.Str(json, "prompt");
+        var project = ApiJson.Str(json, "project");
         return () => claude.Handle(evt, sessionId, cwd, message, tool, prompt, project);
     }
 
     private Action TimerAction(JsonElement json)
     {
-        var seconds = Num(json, "seconds") ?? 0;
+        var seconds = ApiJson.Num(json, "seconds") ?? 0;
         return () =>
         {
             if (seconds <= 0) timer.Cancel();
@@ -173,16 +166,11 @@ public sealed class HttpApiProvider(
 
     private async Task<Action> ProgressActionAsync(JsonElement json)
     {
-        var id = Str(json, "id") ?? "default";
-        if (Bool(json, "dismiss")) return () => progress.Dismiss(id);
+        var request = ApiItemRequest.Parse(json);
+        if (request.Dismiss) return () => progress.Dismiss(request.Id);
 
-        var title = Str(json, "title");
-        var body = Str(json, "body") ?? Str(json, "message");
-        var icon = Str(json, "icon");
-        var color = Str(json, "color");
-        var percent = Num(json, "progress");
-        var image = await ImageLoader.LoadAsync(Str(json, "image"));
-        return () => progress.Update(id, title, body, icon, color, image, percent);
+        var content = await request.LoadAsync(); // pictures load here, off the UI thread
+        return () => progress.Update(request.Id, content, request.Progress);
     }
 
     /// <summary>Reads the body as UTF-8, or returns null when it exceeds <see cref="MaxBodyBytes"/>.</summary>
@@ -200,21 +188,6 @@ public sealed class HttpApiProvider(
             buffer.Write(chunk, 0, read);
         }
         return Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
-    }
-
-    private static bool Bool(JsonElement json, string name) =>
-        json.ValueKind == JsonValueKind.Object && json.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
-
-    private static string? Str(JsonElement json, string name) =>
-        json.ValueKind == JsonValueKind.Object && json.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String
-            ? v.GetString()
-            : null;
-
-    private static double? Num(JsonElement json, string name)
-    {
-        if (json.ValueKind != JsonValueKind.Object || !json.TryGetProperty(name, out var v)) return null;
-        if (v.ValueKind == JsonValueKind.Number) return v.GetDouble();
-        return v.ValueKind == JsonValueKind.String && double.TryParse(v.GetString(), out var d) ? d : null;
     }
 
     private static async Task Reply(HttpListenerContext ctx, int status, string body)

@@ -15,7 +15,6 @@ public sealed class FileShelfProvider
     private const string PillId = "shelf";
 
     private readonly ActivityManager _activities;
-    private readonly IslandWindow _window;
     private readonly SettingsStore _settings;
     private readonly FileShelf _shelf;
     private readonly FileShelfView _view = new();
@@ -25,7 +24,6 @@ public sealed class FileShelfProvider
     public FileShelfProvider(ActivityManager activities, IslandWindow window, SettingsStore settings, string? path = null)
     {
         _activities = activities;
-        _window = window;
         _settings = settings;
         _shelf = new FileShelf(path ?? FileShelf.DefaultPath) { MaxItems = Settings.MaxItems };
         _open = new Activity { Id = OpenId, View = _view, Priority = Priority.ShelfOpen, AutoExpand = true };

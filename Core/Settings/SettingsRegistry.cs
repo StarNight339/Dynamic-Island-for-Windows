@@ -29,6 +29,13 @@ public abstract class SettingsSection<T>(SettingsStore store) : ISettingsSection
         return item;
     }
 
+    /// <summary>Puts a row in the card captioned <paramref name="group"/> on the settings page.</summary>
+    protected static TItem Grouped<TItem>(string group, TItem item) where TItem : SettingItem
+    {
+        item.Group = group;
+        return item;
+    }
+
     /// <param name="primary">The section's main on/off switch, shown in its group header.</param>
     protected ToggleItem Toggle(string label, string? description, Func<T, bool> get, Action<T, bool> set,
         bool primary = false, string? icon = null) => new()
